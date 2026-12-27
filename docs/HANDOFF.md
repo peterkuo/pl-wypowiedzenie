@@ -50,3 +50,11 @@
 - **待 GH 發布員執行**：建立遠端 GitHub 儲存庫 `pl-wypowiedzenie`、推送 `main`、啟用 GitHub Pages，並透過 `directory-queue`（或 `publish-app.mjs`）正式上架 `webApps`。
 - **法規年度巡檢**：`LAW_META.reviewDue` 設為 `2026-12-31`（涵蓋 2025/2026 係數 `20.83` / `20.75` / `20.92`）。過期後介面會自動顯示低調黃條提醒，屆時核對波蘭勞動部公告的 2027 年新係數更新 `COEFF_TABLE` 與 `LAW_META`。
 - **轉正式版條件**：摘除 `Beta` 前須補齊全 18 語 UI，並依 `PERSONA-QA.md` 執行一輪實機與假人驗貨。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T17:00:14.421Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/pl-wypowiedzenie（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/pl-wypowiedzenie/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs pl-wypowiedzenie --sync --queue` 投遞至 `webApps` 待合批收錄。
