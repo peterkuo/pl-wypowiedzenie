@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,20 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A) PL region-locked UI supports pl and en with safe fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['en', 'pl']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text(?:-[a-z]+)?="([^"]+)"/g)) {
+      assert.ok(t[field], lang + ' missing ' + field);
+    }
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['pl-PL']), 'pl');
+  assert.equal(detectLanguage(['de-DE', 'pl-PL']), 'en');
+  assert.equal(detectLanguage(['zh-TW']), 'en');
+  assert.equal(detectLanguage([], 'pl'), 'pl');
+  assert.equal(detectLanguage([], 'fr-CA'), 'en');
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +111,9 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
+  assert.equal(messages.pl.checkUpdate, 'Sprawdź i zainstaluj aktualizacje');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
+  assert.match(messages.pl.fixedVersion, /HTML/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -200,13 +204,10 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names (all 18 languages)', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
-  validateDirectoryNames(names);
+  assert.equal(Object.keys(names).length, 18);
+  validateDirectoryNames(names, 'pl-wypowiedzenie');
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{
@@ -230,7 +231,7 @@ test('browser launches advance independently from installed windows, including o
     events.fetch({request:{url:scope+search,mode:'navigate',method:'GET'},respondWith(p){result=p;}});
     return (await result).text();
   }
-  assert.match(await open('?lang=ja'),/navigator.standalone/);
+  assert.match(await open('?lang=pl'),/navigator.standalone/);
   assert.match(await open('?__launch=installed'),/__assets=installed.*1$/);
   assert.equal(checks,0);
   assert.match(await open('?__launch=browser'),/__assets=browser.*2$/);
@@ -265,7 +266,7 @@ test('one public GoatCounter visit, isolated from private URLs and offline use',
     for (let i=0; i<2; i++) for (const fn of handlers) fn();
     return hits;
   }
-  for (const suffix of ['?lang=ja&room=private#private','index.html']) {
+  for (const suffix of ['?lang=pl&room=private#private','index.html']) {
     const hits = simulate(entry+suffix);
     assert.equal(hits.length,1);
     const [[u,options]] = hits;
@@ -369,4 +370,91 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     const wired = new RegExp(`(['"\`#])${escaped}\\b`).test(scripts);
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
+});
+
+test('R130 LAW_META and Polish Kodeks pracy notice + ekwiwalent precision checks', () => {
+  assert.equal(calc.LAW_META.region, 'PL');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.match(calc.LAW_META.effectiveFrom, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(calc.LAW_META.reviewDue, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(calc.LAW_META.authority && calc.LAW_META.officialUrl.startsWith('https://'));
+  assert.equal(calc.isLawReviewDue('2026-12-31'), false);
+  assert.equal(calc.isLawReviewDue('2027-01-01'), true);
+
+  // 2 weeks (< 6m tenure), delivered Wed 2026-03-04 -> ends Sat 2026-03-21
+  const n2w = calc.evaluateNoticePeriod({
+    contractType: 'standard',
+    hireDate: '2025-11-15',
+    noticeDate: '2026-03-04'
+  });
+  assert.equal(n2w.valid, true);
+  assert.equal(n2w.periodUnit, 'weeks');
+  assert.equal(n2w.periodValue, 2);
+  assert.equal(n2w.endDate, '2026-03-21');
+  assert.equal(n2w.endDayOfWeek, 6);
+
+  // 1 month (6m - 3y tenure), delivered 2026-03-04 -> ends 2026-04-30
+  const n1m = calc.evaluateNoticePeriod({
+    contractType: 'standard',
+    hireDate: '2024-03-01',
+    noticeDate: '2026-03-04'
+  });
+  assert.equal(n1m.periodUnit, 'months');
+  assert.equal(n1m.periodValue, 1);
+  assert.equal(n1m.endDate, '2026-04-30');
+
+  // 3 months (>= 3y tenure), delivered 2026-03-04 -> ends 2026-06-30
+  const n3m = calc.evaluateNoticePeriod({
+    contractType: 'standard',
+    hireDate: '2020-06-01',
+    noticeDate: '2026-03-04'
+  });
+  assert.equal(n3m.periodUnit, 'months');
+  assert.equal(n3m.periodValue, 3);
+  assert.equal(n3m.endDate, '2026-06-30');
+
+  // SN case-law boundary: 5m20d at notice + 2w pushes past 6m -> extends to 1 month
+  const nCross = calc.evaluateNoticePeriod({
+    contractType: 'standard',
+    hireDate: '2025-09-20',
+    noticeDate: '2026-03-10'
+  });
+  assert.equal(nCross.periodUnit, 'months');
+  assert.equal(nCross.periodValue, 1);
+  assert.equal(nCross.thresholdCrossedWarning, true);
+
+  // Probation <= 2 weeks: 3 working days (Mon-Sat excluding PL holidays)
+  // Delivered Thu 2026-04-30 (May 1 is holiday!) -> Fri May 1 (skip), Sat May 2 (1), Sun May 3 (skip), Mon May 4 (2), Tue May 5 (3)
+  const nProb = calc.evaluateNoticePeriod({
+    contractType: 'probation',
+    probationBand: '<=2w',
+    noticeDate: '2026-04-30'
+  });
+  assert.equal(nProb.periodUnit, 'working_days');
+  assert.equal(nProb.periodValue, 3);
+  assert.equal(nProb.endDate, '2026-05-05');
+
+  // Ekwiwalent 2026 full-time: 8500 PLN, coeff 20.92, 6 days (48h)
+  // daily = Math.round(850000 / 20.92) = 40631 gr; hourly = Math.round(40631 / 8) = 5079 gr; 48h = 243792 gr
+  const ekw26 = calc.calculateEkwiwalent({
+    salaryGrosze: 850000,
+    etatKey: '1/1',
+    leaveMode: 'days',
+    leaveAmount: 6,
+    endDateIso: '2026-04-30'
+  });
+  assert.equal(ekw26.coeff, 20.92);
+  assert.equal(ekw26.dailyGrosze, 40631);
+  assert.equal(ekw26.hourlyGrosze, 5079);
+  assert.equal(ekw26.totalGrosze, 243792);
+
+  // Ekwiwalent 2025-11 (post-Wigilia adjustment): coeff 20.75
+  assert.equal(calc.getCoefficientForDate('2025-11-30', '1/1').coeff, 20.75);
+  assert.equal(calc.getCoefficientForDate('2025-01-31', '1/1').coeff, 20.83);
+  assert.equal(calc.getCoefficientForDate('2026-04-30', '1/2').coeff, 10.46);
+
+  // CSV formula injection defense (R190)
+  assert.equal(calc.escapeCsvCell('=CMD()'), "'=CMD()");
+  assert.equal(calc.escapeCsvCell('+1+1'), "'+1+1");
+  assert.equal(calc.escapeCsvCell('@SUM'), "'@SUM");
 });

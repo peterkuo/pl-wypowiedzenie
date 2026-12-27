@@ -1,6 +1,19 @@
-# pl-wypowiedzenie
+# PL Notice & Ekwiwalent (`pl-wypowiedzenie`)
 
-A starter counter for iPhone, iPad, Android phones and tablets, and desktop browsers. Press + or − to count. Clear resets the value. The count is kept in memory.
+A local-first, offline-capable calculator for Poland’s Labor Code (**Kodeks pracy**) employment notice periods (**Art. 34, 36, 36¹ KP**) and unused annual leave cash equivalent (**Ekwiwalent pieniężny za urlop, Art. 171 KP**). Built for desktop, tablet, and mobile browsers, with clean A4 PDF/print output and UTF-8 CSV export.
+
+> **Region-locked (PL):** Designed specifically for Polish employment law (`2025–2026` statutory rules & coefficients). Beta release supports Polish (`pl`) and English (`en`), falling back to English for other primary languages. Directory: [TaiOne Web Apps](https://peterkuo.github.io/webApps/) · Source: [pl-wypowiedzenie](https://github.com/peterkuo/pl-wypowiedzenie).
+
+## Features
+
+- **Notice period & last working day (`Art. 30 § 2¹`, `Art. 34`, `Art. 36 KP`)**:
+  - Automatic tenure calculation (`< 6 months` → 2 weeks ending Saturday; `6m–3y` → 1 month ending month-end; `>= 3y` → 3 months ending month-end).
+  - Supreme Court (SN) threshold-crossing check when the notice period itself pushes total tenure past 6 months or 3 years.
+  - Optional probation contract mode (`<= 2w` → 3 working days skipping Sundays & Polish public holidays including Wigilia; `< 3m` → 1 week; `3m` → 2 weeks) and employer 3-month shortening (`Art. 36¹ KP`).
+- **Unused annual leave equivalent (`Art. 171 KP`, `MPiPS Regulation`)**:
+  - Integer grosze arithmetic (`1 PLN = 100 gr`) with step-by-step daily rate, hourly rate (`/ 8h`), and gross ekwiwalent plus conservative net range estimate.
+  - Automatic statutory coefficient lookup by termination date & FTE (`1/1`, `3/4`, `1/2`, `1/3`, `1/4`): `20.92` (2026), `20.75` (Feb–Dec 2025 post-Wigilia reform), `20.83` (Jan 2025).
+- **100% Local & Print-ready**: Clean A4 calculation sheet via `@media print`, formula-safe UTF-8 CSV export, offline single-file HTML, zero server uploads.
 
 ## Page views
 
@@ -16,7 +29,7 @@ With the page focused, use Ctrl+S, ⌘S or **? → Download offline HTML**. Open
 
 For iPhone and iPad, use Safari’s Share menu and Add to Home Screen. For Android phones and tablets, open Chrome’s menu and choose Install or Add to Home screen. Launch once online to cache the app.
 
-Automatic uses the browser’s primary language or English if unsupported. Choose from 18 languages. Only the language preference is saved locally.
+Polish (`pl`) and English (`en`) are supported in this Beta release; other primary browser languages fall back to English. Language preference and current inputs are saved locally in your browser only.
 
 ## Version history
 
