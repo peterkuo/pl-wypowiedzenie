@@ -1,460 +1,131 @@
-import { test } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
-import { runInNewContext } from 'node:vm';
-import { fixedHTML } from './history.mjs';
-import { offlineHTML } from './offline.mjs';
-import { isAllowedPreviewFile } from './preview.mjs';
+import { fileURLToPath } from 'node:url';
+import { createCalculatorEngine } from './calculator-kit/runtime/engine.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
-const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
-const calc = createRequire(import.meta.url)('../calc.js');
-const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
+const require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
-test('manual update instructions require a visible update control', () => {
-  const page = read('index.html');
-  assert.match(page, /id="update"[^>]*hidden[^>]*>[^<]*<\/button>\s*<p data-text="browserUpdates"/);
-  assert.match(read('style.css'), /#update\[hidden\]\s*\{\s*display:\s*none/);
-  assert.match(page, /id="offline"[\s\S]*?<\/a>\s*<p data-text="downloadHelp"/);
-  assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
+const calc = require(path.join(root, 'calc.js'));
+const shell = require(path.join(root, 'calc-shell.js'));
+const descriptor = require(path.join(root, 'calc-descriptor.js'));
+const descriptorJson = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+const oracles = JSON.parse(read('tools/oracles/index.json'));
+const { messages } = require(path.join(root, 'locales.js'));
+
+const BASE_DEFAULTS = Object.fromEntries(descriptor.inputs.map(f => [f.id, String(f.default)]));
+
+test('R219 test scope is versioned, linked and confirmed', () => {
+  const profile = JSON.parse(read('tools/test-profile.json'));
+  const rel = read('version.js').match(/RELEASE\s*=\s*'([^']+)'/)?.[1];
+  assert.equal(profile.status, 'confirmed');
+  assert.equal(profile.checkedVersion, rel);
+  assert.ok(Array.isArray(profile.tasks) && profile.tasks.length >= 1);
+  assert.match(read('docs/HANDOFF.md'), /test-profile\.json/);
+  validateDirectoryNames(JSON.parse(read('tools/directory-names.json')));
 });
 
-test('(A) PL region-locked UI supports pl and en with safe fallback', () => {
-  assert.deepEqual(Object.keys(messages).sort(), ['en', 'pl']);
-  for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]), lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
-    for (const [, field] of read('index.html').matchAll(/data-text(?:-[a-z]+)?="([^"]+)"/g)) {
-      assert.ok(t[field], lang + ' missing ' + field);
-    }
-  }
-  assert.equal(detectLanguage(['pl-PL']), 'pl');
-  assert.equal(detectLanguage(['de-DE', 'pl-PL']), 'en');
-  assert.equal(detectLanguage(['zh-TW']), 'en');
-  assert.equal(detectLanguage([], 'pl'), 'pl');
-  assert.equal(detectLanguage([], 'fr-CA'), 'en');
-});
-
-test('one portable file with same version and full license', () => {
-  const html = read('offline.html');
-  assert.equal(html,offlineHTML(),'Rebuild with node tools/offline.mjs');
-  assert.ok(html.includes(read('LICENSE').trimEnd()));
-  const release = read('version.js').trim().match(/^const RELEASE = '(v(?:\d{3}|[1-9]\d{3,}))';$/)?.[1];
-  assert.ok(release, 'Unrecognized version.js');
-  assert.ok(html.includes(read('version.js').trim()));
-  // Tag-aware HTML attribute check (R136/R147): ignores JS comments, strings, variable names (src) & Blob a.href = url.
-  const homeUrlRe = /^https:\/\/peterkuo\.github\.io\/webApps\/?$/;
-  const feedbackUrlRe = /^https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?/;
-  const staticHtml = html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, m => m.slice(0, m.indexOf('>') + 1))
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
-  const badRefs = [];
-  for (const m of staticHtml.matchAll(/<([a-zA-Z][\w:-]*)\b([^>]*)>/g)) {
-    const tag = m[1].toLowerCase();
-    for (const am of m[2].matchAll(/\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)) {
-      const val = (am[2] ?? am[3] ?? am[4] ?? '').trim();
-      if (!val || val.startsWith('#') || val.startsWith('data:') || val.startsWith('blob:')) continue;
-      if (tag === 'a' && am[1].toLowerCase() === 'href' && (homeUrlRe.test(val) || feedbackUrlRe.test(val))) continue;
-      badRefs.push(`${tag}[${am[1]}=${val}]`);
-    }
-  }
-  assert.deepEqual(badRefs, [], 'Unexpected external/local href or src in offline.html');
-  assert.doesNotMatch(staticHtml, /google-site-verification/i);
-  assert.doesNotMatch(html, /goatcounter/i);
-  assert.match(html, /id="moreApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer"/);
-  assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
-  const indexHtml = read('index.html');
-  const fbVerMatch = /https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"'<>]*?(?:\?|&amp;|&)v=(v\d{3,})/.exec(indexHtml);
-  if (fbVerMatch) assert.equal(fbVerMatch[1], release, 'feedback ?v= must match version.js (R142)');
-  assert.match(indexHtml, /<dialog\b[^>]*aria-labelledby="guide"[\s\S]*?id="moreApps"[\s\S]*?<\/dialog>/);
-  assert.doesNotMatch(indexHtml.replace(/<dialog\b[\s\S]*?<\/dialog>/, ''), /id="moreApps"|https:\/\/peterkuo\.github\.io\/webApps\//);
-  assert.doesNotMatch(read('style.css'),/@import\b|url\(/i);
-  assert.match(indexHtml, /href="\.\/offline.html" download=/);
-});
-
-test('keyboard shortcuts trigger the download link', () => {
-  let keydown, calls = 0;
-  runInNewContext(read('download.js'), {document:{
-    addEventListener(type,fn) { if (type==='keydown') keydown=fn; },
-    getElementById(id) { assert.equal(id,'offline');return {click(){calls++;}}; }
-  }});
-  for (const [ctrlKey,metaKey] of [[false,true],[true,false],[false,false]]) {
-    keydown({ctrlKey,metaKey,key:'s',cancelable:true,preventDefault(){}});
-  }
-  assert.equal(calls,2);
-});
-
-test('cache and home screen assets are local', () => {
-  const files = new Set();
-  const self = {registration:{scope:'https://example.org/project/'},addEventListener(){}};
-  runInNewContext(read('sw.js')+'\nfor (const f of files) seen.add(f);',
-    { self, seen:files, importScripts(){}, RELEASE:'test' });
-  for (const f of files) assert.ok(f.startsWith('./') && existsSync(f), f);
-  for (const [,url] of read('index.html').matchAll(/(?:href|src)="(\.\/[^"]+)"/g)) assert.ok(files.has(url),url);
-  const manifest=JSON.parse(read('manifest.webmanifest'));
-  assert.equal(manifest.scope,'./');
-  assert.equal(manifest.start_url,'./');
-  for (const icon of manifest.icons) assert.ok(files.has(icon.src), icon.src);
-});
-
-test('Help distinguishes browser and installed updates from fixed offline files', () => {
-  const page = read('index.html');
-  const file = read('offline.html');
-  assert.match(page, /id="update".*data-text="checkUpdate"/);
-  assert.match(page, /id="update"[\s\S]*?data-text="browserUpdates"[\s\S]*?id="offline"[\s\S]*?data-text="downloadHelp"/);
-  assert.match(file, /data-text="fixedVersion"/);
-  assert.doesNotMatch(file, /data-text="updates"|serviceWorker|location\.reload|id="offline"|id="update"|\bfetch\(/);
-  for (const t of Object.values(messages)) {
-    for (const key of ['checking','latest','updated','updateFailed','checkUpdate']) assert.ok(t[key]?.trim());
-    assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
-    assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
-  }
-  assert.equal(messages.pl.checkUpdate, 'Sprawdź i zainstaluj aktualizacje');
-  assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages.pl.fixedVersion, /HTML/);
-});
-
-test('a download keeps the blank HTML for the displayed release', async () => {
-  const file = read('offline.html');
-  for (const match of [true,false]) {
-    const link = {href:'./offline.html'};
-    const urls = [];
-    runInNewContext(read('version.js')+'\n'+read('download.js'), {
-      document:{getElementById:()=>link,addEventListener(){}},
-      installedMode:true, window:{caches:{}}, navigator:{serviceWorker:{ready:Promise.resolve({scope:'https://example.org/app/'})}},
-      caches:{match:async (url, options) => {
-        assert.equal(options.cacheName, 'webapp:https://example.org/app/:manual');
-        return new Response(match ? file : file.replace(read('version.js').trim(), "const RELEASE = 'other';"));
-      }},
-      URL:{createObjectURL(blob) { urls.push(blob); return 'blob:snapshot'; }}
-    });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(link.href, match ? 'blob:snapshot' : './offline.html');
-    if (match) assert.equal(await urls[0].text(), file);
-  }
-});
-
-test('opening and worker replacement keep the installed release until a manual request', async () => {
-  const events = {}, calls = [], replies = [];
-  let online = 2, installed = 2;
-  const version = n => new Response("const RELEASE = 'v00" + n + "';");
-  const cache = {
-    match:async () => version(installed),
-    addAll:async requests => {
-      calls.push('install');
-      assert.ok(requests.length > 5);
-      if (online === 4) throw Error('incomplete download');
-      installed = online;
-    }
-  };
-  const self = {registration:{scope:'https://example.org/app/'},
-    addEventListener(type, fn) { events[type] = fn; }, skipWaiting(){}, clients:{claim(){}}};
-  runInNewContext(read('sw.js'), {self, Request:class {},
-    caches:{open:async () => cache, keys:async () => ['webapp:https://example.org/other/:manual']},
-    fetch:async url => { calls.push(url); return version(online); }});
-  let ready;
-  const event = {waitUntil(p) { ready = p; }, ports:[{postMessage:n => replies.push(n)}]};
-  for (const stage of ['install','activate']) {
-    events[stage](event);
-    await ready;
-  }
-  assert.deepEqual(calls, []);
-  for (online of [2,3,4]) {
-    events.message({...event, data:'check-and-update'});
-    await ready;
-  }
-  assert.deepEqual(calls,['./version.js','./version.js','install','./version.js','install']);
-  assert.deepEqual(replies,[2,3,null]);
-  assert.equal(installed,3);
-});
-
-test('only a click checks for updates and work in progress prevents a reload', async () => {
-  for (const busy of [false,true]) {
-    let checks = 0, reloads = 0;
-    const hint = {dataset:{text:"browserUpdates"}};
-    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}},
-      trash:{disabled:!busy}, undo:{disabled:true}};
-    const document = {documentElement:{lang:'en'}, visibilityState:'visible',
-      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:true} : null};
-    const active = {postMessage(message,[port]) {
-      assert.equal(message,'check-and-update');
-      checks++;
-      port.postMessage(10);
-    }};
-    const navigator = {standalone:true,serviceWorker:{controller:active,register:async () => ({}), ready:Promise.resolve({active})}};
-    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', count:busy ? 1 : 0,
-      matchLanguage:() => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
-      location:{protocol:'https:', search:'', reload:() => reloads++}});
-    assert.equal(hint.dataset.text,'updates');
-    assert.equal(hint.textContent,messages.en.updates);
-    assert.equal(checks,0);
-    await elements.update.onclick();
-    assert.equal(checks,1);
-    assert.equal(reloads,busy ? 0 : 1);
-    assert.equal(elements.updateStatus.textContent,messages.en.updated);
-  }
-});
-
-test('reserve extra space below the top inset', () => {
-  assert.match(read('index.html'), /viewport-fit=cover/);
-  const css = read('style.css');
-  assert.match(css, /calc\(env\(safe-area-inset-top,\s*0px\) \+ var\(--top-gap\)\)/);
-  assert.match(css, /--top-gap:\s*[1-9]\d*px/);
-});
-
-test('localized public directory names (all 18 languages)', () => {
-  const names = JSON.parse(read('tools/directory-names.json'));
-  assert.equal(Object.keys(names).length, 18);
-  validateDirectoryNames(names, 'pl-wypowiedzenie');
-});
-
-test('browser launches advance independently from installed windows, including offline retries',async()=>{
-  const scope='https://example.org/app/';
-  const events={}, state={manual:1,browser:1};
-  let online=2, checks=0, broken=false;
-  const version = n => new Response("const RELEASE = 'v00" + n + "';");
-  const mode = key => key.split(':').at(-1);
-  const caches = {
-    open: async key=>({
-      match:async()=>version(state[mode(key)]),
-      addAll:async()=>{if(broken)throw Error('offline');state[mode(key)]=online;}
-    }),
-    match:async(file,{cacheName})=>new Response('<head></head><script src="./app.js"></script>'+state[mode(cacheName)])
-  };
-  const self={registration:{scope},addEventListener(k,fn){events[k]=fn;}};
-  runInNewContext(read('sw.js'),{self,caches,Request:class {}, Response,URL,setTimeout,clearTimeout,
-    fetch:async()=>{checks++;return version(online);}});
-  async function open(search){
-    let result;
-    events.fetch({request:{url:scope+search,mode:'navigate',method:'GET'},respondWith(p){result=p;}});
-    return (await result).text();
-  }
-  assert.match(await open('?lang=pl'),/navigator.standalone/);
-  assert.match(await open('?__launch=installed'),/__assets=installed.*1$/);
-  assert.equal(checks,0);
-  assert.match(await open('?__launch=browser'),/__assets=browser.*2$/);
-  assert.equal(checks,1);
-  online=3;broken=true;
-  assert.match(await open('?__launch=browser'),/__assets=browser.*2$/);
-  assert.equal(checks,2);
-  broken=false;
-  assert.match(await open('?__launch=installed'),/__assets=installed.*1$/);
-  assert.equal(checks,2);
-  assert.match(await open('?__launch=browser'),/__assets=browser.*3$/);
-  assert.deepEqual(state,{manual:1,browser:3});
-});
-
-test('one public GoatCounter visit, isolated from private URLs and offline use', () => {
-  const entry = 'https://peterkuo.github.io/pl-wypowiedzenie/';
-  const code = read('site.js').split('// Count public page visits only.')[1].split('// End page count.')[0];
-  function simulate(url, online = true, frame = false) {
-    const hits = [], handlers = new Set();
-    const document = {
-      visibilityState: 'hidden', title: 'private',
-      addEventListener: (_, fn) => handlers.add(fn),
-      removeEventListener: (_, fn) => handlers.delete(fn)
-    };
-    const self = {};
-    runInNewContext(code.slice(code.indexOf('\n')), {
-      location:new URL(url), navigator:{onLine:online}, window:{self,top:frame ? {} : self},
-      document, fetch:(u,options) => { hits.push([new URL(u),options]); return Promise.reject(Error('blocked')); }
-    });
-    assert.equal(hits.length,0);
-    document.visibilityState = 'visible';
-    for (let i=0; i<2; i++) for (const fn of handlers) fn();
-    return hits;
-  }
-  for (const suffix of ['?lang=pl&room=private#private','index.html']) {
-    const hits = simulate(entry+suffix);
-    assert.equal(hits.length,1);
-    const [[u,options]] = hits;
-    assert.equal(u.origin+u.pathname,'https://taione.goatcounter.com/count');
-    assert.deepEqual([...u.searchParams.keys()],['p','t','rnd']);
-    assert.equal(u.searchParams.get('p'),'/pl-wypowiedzenie/');
-    assert.equal(u.searchParams.get('t'),'pl-wypowiedzenie');
-    assert.equal(options.credentials,'omit');
-    assert.equal(options.referrerPolicy,'origin');
-  }
-  for (const addr of ['file:///pl-wypowiedzenie/index.html','http://localhost/pl-wypowiedzenie/',
-    'https://example.org/pl-wypowiedzenie/',entry+'other.html',entry+'offline.html',entry+'nested/']) {
-    assert.equal(simulate(addr).length,0);
-  }
-  assert.equal(simulate(entry,false).length,0);
-  assert.equal(simulate(entry,true,true).length,0);
-});
-
-test('history stays on demand, separate from offline files and automatic upgrades', () => {
-  const page = read('index.html'), worker = read('sw.js');
-  assert.match(page, /<dialog\b[^>]*aria-labelledby="guide"[\s\S]*?id="versions"[\s\S]*?<\/dialog>/);
-  assert.match(page,/src="\.\/versions\.js"/);
-  assert.ok(worker.includes("'./versions.js'"));
-  assert.doesNotMatch(worker,/\.\/history\//);
-  assert.doesNotMatch(read('offline.html'),/id="versions"|\.\/history\/|src="\.\/versions\.js"/);
-  for (const t of Object.values(messages)) {
-    for (const key of ['pastTitle','pastCurrent','pastHint','openPast','savePast','pastAll',
-        'pastLoading','pastEmpty','pastUnavailable']) assert.ok(t[key]?.trim(),key);
-  }
-});
-
-test('archive index is complete, newest first, with isolated, fixed, licensed copies', () => {
-  const rows = JSON.parse(read('history/index.json'));
-  const blocked = JSON.parse(read('tools/blocked-versions.json'));
-  assert.ok(Array.isArray(rows) && Array.isArray(blocked));
-  const files = ['index.json'];
-  let previous = Infinity;
-  for (const version of blocked) assert.match(version,/^v\d{3,}$/);
-  for (const {version,date,commit} of rows) {
-    assert.match(version,/^v\d{3,}$/);
-    assert.ok(!blocked.includes(version),version+' is blocked');
-    assert.match(date,/^\d{4}-\d{2}-\d{2}$/);
-    assert.match(commit,/^[0-9a-f]{40}$/);
-    const number = Number(version.slice(1));
-    assert.ok(number>0 && number<previous);
-    previous = number;
-    const file = version+'.html';
-    files.push(file);
-    const html = read('history/'+file);
-    assert.ok(html.includes("const RELEASE = '"+version+"';"));
-    assert.match(html,/Content-Security-Policy.*default-src 'none'/);
-    assert.match(html,/MIT License/);
-    assert.doesNotMatch(html,/serviceWorker|goatcounter|sessionStorage|\bfetch\s*\(/i);
-    for (const call of html.matchAll(/(?:localStorage\.\w+|indexedDB\.open)\((.*)/g)) {
-      assert.ok(call[1].startsWith("'archive:pl-wypowiedzenie:"+version+":' + "),file);
-    }
-  }
-  assert.deepEqual(readdirSync('history').sort(),files.sort());
-});
-
-test('archive builder refuses networked, unlicensed or unsupported storage copies', () => {
-  const html = read('offline.html'), license = read('LICENSE');
-  const version = html.match(/const RELEASE = '(v\d+)';/)[1];
-  assert.match(fixedHTML(html,version,license),/Content-Security-Policy/);
-  assert.throws(()=>fixedHTML(html.replace('</body>','<script>fetch(url)</script></body>'),version,license));
-  assert.throws(()=>fixedHTML(html,version,''));
-  assert.throws(()=>fixedHTML(html.replace('</body>','<script>localStorage.clear()</script></body>'),version,license));
-});
-
-test('preview server allows every local asset referenced by index.html and sw.js', () => {
-  const files = new Set();
-  const self = {registration:{scope:'https://example.org/project/'},addEventListener(){}};
-  runInNewContext(read('sw.js')+'\nfor (const f of files) seen.add(f);',
-    { self, seen:files, importScripts(){}, RELEASE:'test' });
-  for (const [,url] of read('index.html').matchAll(/(?:href|src)="(\.\/[^"]+)"/g)) files.add(url);
-  for (const f of files) {
-    if (f === './') continue;
-    const rel = f.replace(/^\.\//, '');
-    assert.ok(isAllowedPreviewFile(rel), 'preview.mjs must allow ' + rel);
-  }
-});
-
-test('qr.js helper must be called directly instead of QrEncode.encodeQR', () => {
-  if (!existsSync('qr.js')) return;
-  const targets = ['index.html', ...readdirSync('.').filter(f => f.endsWith('.js') && f !== 'qr.js')];
-  for (const file of targets) {
-    assert.doesNotMatch(read(file), /\bQrEncode\.encodeQR\b/, file + ' must call QrEncode(url, ...) directly');
-  }
-});
-
-test('interactive controls with ids in index.html are wired in scripts', () => {
+test('HTML invariants, zero inline styles, mobile first-screen 3 metrics, manual copy box, and SHA-256 CSP offline bundle', () => {
   const html = read('index.html');
-  const scripts = readdirSync('.').filter(f => f.endsWith('.js') && f !== 'sw.js').map(read).join('\n');
-  const dialogFormCloseIds = new Set(
-    [...html.matchAll(/<form[^>]*method="dialog"[^>]*>[\s\S]*?<\/form>/gi)]
-      .flatMap(m => [...m[0].matchAll(/<button\b[^>]*\bid="([^"]+)"/gi)].map(b => b[1]))
-  );
-  for (const [, tag, id] of html.matchAll(/<(button|select|input)\b[^>]*\bid="([^"]+)"/gi)) {
-    if (dialogFormCloseIds.has(id)) continue;
-    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const wired = new RegExp(`(['"\`#])${escaped}\\b`).test(scripts);
-    assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
+  assert.match(html, /<html\b[^>]*\blang="pl"[^>]*\bdata-region="PL"/);
+  assert.doesNotMatch(html, /\sstyle="/);
+  assert.match(html, /<dialog\b[^>]*\bid="aboutDialog"[^>]*\baria-labelledby="aboutTitle"/);
+  assert.match(html, /id="msNoticeVal"/);
+  assert.match(html, /id="msJobSearchVal"/);
+  assert.match(html, /id="msEkwVal"/);
+  assert.match(html, /id="manualCopyBox"/);
+  const offline = read('offline.html');
+  assert.match(offline, /Content-Security-Policy/);
+  assert.match(offline, /sha256-/);
+  assert.doesNotMatch(offline, /unsafe-inline/i);
+  assert.deepStrictEqual(descriptor, descriptorJson);
+});
+
+test('Trilingual pl + en + zh-TW dictionary completeness (including update & recovery keys)', () => {
+  const plKeys = Object.keys(messages.pl).sort();
+  const enKeys = Object.keys(messages.en).sort();
+  const zhKeys = Object.keys(messages['zh-TW']).sort();
+  assert.deepStrictEqual(enKeys, plKeys);
+  assert.deepStrictEqual(zhKeys, plKeys);
+  const html = read('index.html');
+  for (const [, field] of html.matchAll(/data-text="([^"]+)"/g)) {
+    assert.ok(messages.pl[field], `Missing pl.${field}`);
+    assert.ok(messages.en[field], `Missing en.${field}`);
+    assert.ok(messages['zh-TW'][field], `Missing zh-TW.${field}`);
+  }
+  for (const k of ['checking', 'latest', 'updated', 'updateFailed', 'conflictNotice', 'corruptNotice', 'clearFailedNotice', 'clearCorruptOnly', 'manualCopyLabel', 'fixedVersion']) {
+    assert.ok(messages.pl[k] && messages.en[k] && messages['zh-TW'][k], `missing key ${k}`);
   }
 });
 
-test('R130 LAW_META and Polish Kodeks pracy notice + ekwiwalent precision checks', () => {
-  assert.equal(calc.LAW_META.region, 'PL');
-  assert.equal(calc.LAW_META.taxYear, '2025-2026');
-  assert.match(calc.LAW_META.effectiveFrom, /^\d{4}-\d{2}-\d{2}$/);
-  assert.match(calc.LAW_META.reviewDue, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(calc.LAW_META.authority && calc.LAW_META.officialUrl.startsWith('https://'));
-  assert.equal(calc.isLawReviewDue('2026-12-31'), false);
-  assert.equal(calc.isLawReviewDue('2027-01-01'), true);
+test('All 34 independent-hand-calculation Oracles match BOTH computePlWypowiedzenie AND native descriptor engine', () => {
+  const engine = createCalculatorEngine(descriptor);
+  assert.ok(oracles.cases.length >= 34);
+  for (const c of oracles.cases) {
+    assert.equal(c.origin, 'independent-hand-calculation');
+    const opt = { evaluationDate: c.evaluationDate };
+    const a = calc.computePlWypowiedzenie(c.input, opt);
+    assert.equal(a.ok, true, `calc.js failed on ${c.id}: ${a.reason}`);
+    const bRes = engine.evaluate(c.input, opt);
+    assert.ok(bRes && bRes.snapshot && bRes.snapshot.outputs, `descriptor engine failed on ${c.id}`);
+    const b = bRes.snapshot.outputs;
+    for (const [k, exp] of Object.entries(c.expected)) {
+      if (typeof exp === 'number') {
+        assert.strictEqual(typeof a[k], 'number', `calc.js type mismatch ${c.id}.${k} (got ${typeof a[k]})`);
+        assert.strictEqual(a[k], exp, `calc.js mismatch ${c.id}.${k}`);
+        assert.strictEqual(Number(b[k]), exp, `descriptor mismatch ${c.id}.${k}`);
+      } else {
+        assert.strictEqual(a[k], exp, `calc.js mismatch ${c.id}.${k}`);
+        assert.strictEqual(b[k], exp, `descriptor mismatch ${c.id}.${k}`);
+      }
+    }
+  }
+});
 
-  // 2 weeks (< 6m tenure), delivered Wed 2026-03-04 -> ends Sat 2026-03-21
-  const n2w = calc.evaluateNoticePeriod({
-    contractType: 'standard',
-    hireDate: '2025-11-15',
-    noticeDate: '2026-03-04'
-  });
-  assert.equal(n2w.valid, true);
-  assert.equal(n2w.periodUnit, 'weeks');
-  assert.equal(n2w.periodValue, 2);
-  assert.equal(n2w.endDate, '2026-03-21');
-  assert.equal(n2w.endDayOfWeek, 6);
+test('Dual-layer input validation rejects invalid enums, out-of-range tenure/days/salary, bad noticeDate, and out-of-window dates', () => {
+  const engine = createCalculatorEngine(descriptor);
 
-  // 1 month (6m - 3y tenure), delivered 2026-03-04 -> ends 2026-04-30
-  const n1m = calc.evaluateNoticePeriod({
-    contractType: 'standard',
-    hireDate: '2024-03-01',
-    noticeDate: '2026-03-04'
-  });
-  assert.equal(n1m.periodUnit, 'months');
-  assert.equal(n1m.periodValue, 1);
-  assert.equal(n1m.endDate, '2026-04-30');
+  const badCases = [
+    [{ ...BASE_DEFAULTS, contractType: 'b2b' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, tenureMonths: '-1' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, tenureMonths: '601' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, tenureMonths: '12.5' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, probationDuration: '6m' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, terminatedBy: 'mutual' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, noticeDate: '2026-02-30' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, noticeDate: '2024-12-31' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, noticeDate: '2028-01-01' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, monthlyGrossPln: '-10.00' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, monthlyGrossPln: '8,500.00' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, monthlyGrossPln: '8500.123' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, unusedLeaveDays: '-1' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, unusedLeaveDays: '101' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS, fteRatio: '2_3' }, '2026-06-01'],
+    [{ ...BASE_DEFAULTS }, '2025-12-31'],
+    [{ ...BASE_DEFAULTS }, '2027-01-01']
+  ];
 
-  // 3 months (>= 3y tenure), delivered 2026-03-04 -> ends 2026-06-30
-  const n3m = calc.evaluateNoticePeriod({
-    contractType: 'standard',
-    hireDate: '2020-06-01',
-    noticeDate: '2026-03-04'
-  });
-  assert.equal(n3m.periodUnit, 'months');
-  assert.equal(n3m.periodValue, 3);
-  assert.equal(n3m.endDate, '2026-06-30');
+  for (const [inp, dt] of badCases) {
+    assert.equal(calc.computePlWypowiedzenie(inp, { evaluationDate: dt }).ok, false, `calc.js should reject ${JSON.stringify(inp)} @ ${dt}`);
+    assert.equal(engine.evaluate(inp, { evaluationDate: dt }).actionsAllowed, false, `native engine should reject ${JSON.stringify(inp)} @ ${dt}`);
+  }
+});
 
-  // SN case-law boundary: 5m20d at notice + 2w pushes past 6m -> extends to 1 month
-  const nCross = calc.evaluateNoticePeriod({
-    contractType: 'standard',
-    hireDate: '2025-09-20',
-    noticeDate: '2026-03-10'
-  });
-  assert.equal(nCross.periodUnit, 'months');
-  assert.equal(nCross.periodValue, 1);
-  assert.equal(nCross.thresholdCrossedWarning, true);
-
-  // Probation <= 2 weeks: 3 working days (Mon-Sat excluding PL holidays)
-  // Delivered Thu 2026-04-30 (May 1 is holiday!) -> Fri May 1 (skip), Sat May 2 (1), Sun May 3 (skip), Mon May 4 (2), Tue May 5 (3)
-  const nProb = calc.evaluateNoticePeriod({
-    contractType: 'probation',
-    probationBand: '<=2w',
-    noticeDate: '2026-04-30'
-  });
-  assert.equal(nProb.periodUnit, 'working_days');
-  assert.equal(nProb.periodValue, 3);
-  assert.equal(nProb.endDate, '2026-05-05');
-
-  // Ekwiwalent 2026 full-time: 8500 PLN, coeff 20.92, 6 days (48h)
-  // daily = Math.round(850000 / 20.92) = 40631 gr; hourly = Math.round(40631 / 8) = 5079 gr; 48h = 243792 gr
-  const ekw26 = calc.calculateEkwiwalent({
-    salaryGrosze: 850000,
-    etatKey: '1/1',
-    leaveMode: 'days',
-    leaveAmount: 6,
-    endDateIso: '2026-04-30'
-  });
-  assert.equal(ekw26.coeff, 20.92);
-  assert.equal(ekw26.dailyGrosze, 40631);
-  assert.equal(ekw26.hourlyGrosze, 5079);
-  assert.equal(ekw26.totalGrosze, 243792);
-
-  // Ekwiwalent 2025-11 (post-Wigilia adjustment): coeff 20.75
-  assert.equal(calc.getCoefficientForDate('2025-11-30', '1/1').coeff, 20.75);
-  assert.equal(calc.getCoefficientForDate('2025-01-31', '1/1').coeff, 20.83);
-  assert.equal(calc.getCoefficientForDate('2026-04-30', '1/2').coeff, 10.46);
-
-  // CSV formula injection defense (R190)
-  assert.equal(calc.escapeCsvCell('=CMD()'), "'=CMD()");
-  assert.equal(calc.escapeCsvCell('+1+1'), "'+1+1");
-  assert.equal(calc.escapeCsvCell('@SUM'), "'@SUM");
+test('Shell CSV formula-injection guard, clean share URL, and V2 storage opt-in/clear invariants', () => {
+  assert.equal(shell.escapeCsvCell('=1+1'), `"'=1+1"`);
+  assert.equal(shell.escapeCsvCell('+SUM(A1)'), `"'+SUM(A1)"`);
+  assert.equal(shell.getCleanShareUrl('pl-wypowiedzenie', { protocol: 'file:', origin: 'null', pathname: '/x' }), 'https://peterkuo.github.io/pl-wypowiedzenie/');
+  assert.equal(shell.getCleanShareUrl('pl-wypowiedzenie', { protocol: 'https:', origin: 'https://example.test', pathname: '/pl-wypowiedzenie/' }), 'https://example.test/pl-wypowiedzenie/');
+  assert.equal(calc.isValidStateV2(null), false);
+  assert.equal(calc.isValidStateV2({ ...BASE_DEFAULTS, terminatedBy: 'invalid' }), false);
+  assert.equal(calc.isValidStateV2(BASE_DEFAULTS), true);
+  assert.equal(Object.keys(calc.PRESETS).length, 4);
+  for (const [k, p] of Object.entries(calc.PRESETS)) {
+    assert.equal(calc.computePlWypowiedzenie(p).ok, true, `Preset ${k} must evaluate cleanly`);
+  }
 });

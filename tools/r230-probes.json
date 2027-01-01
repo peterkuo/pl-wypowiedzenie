@@ -1,0 +1,249 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": ",",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": 0,
+    "grouped": [
+      "8,500.00",
+      null
+    ],
+    "min": "0",
+    "max": "100000000",
+    "extra": [
+      [
+        "0.00",
+        0
+      ],
+      [
+        "4806.00",
+        480600
+      ],
+      [
+        "8500",
+        850000
+      ],
+      [
+        "12000.00",
+        1200000
+      ],
+      [
+        "-100.00",
+        null
+      ],
+      [
+        "8500.123",
+        null
+      ]
+    ],
+    "basis": "PL-PLN-EKW: Non-negative PLN monthly gross salary parser (0.00..1000000.00, 2dp grosze, ungrouped, unsigned)"
+  },
+  "fields": {
+    "contractTypeField": {
+      "field": "contractType",
+      "outputId": "noticeTier",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "probation",
+        3
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "b2b",
+          null
+        ],
+        [
+          "fixed",
+          null
+        ]
+      ],
+      "basis": "Contract type enum (indefinite_or_fixed / probation)"
+    },
+    "tenureMonthsField": {
+      "field": "tenureMonths",
+      "outputId": "noticeTier",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "36",
+        5
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "601",
+          null
+        ],
+        [
+          "12.5",
+          null
+        ]
+      ],
+      "basis": "Completed employment tenure in months (integer 0..600)"
+    },
+    "terminatedByField": {
+      "field": "terminatedBy",
+      "outputId": "jobSearchDays",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "employee",
+        0
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "mutual",
+          null
+        ],
+        [
+          "court",
+          null
+        ]
+      ],
+      "basis": "Terminating party enum (employer / employee) governing Art. 37 leave"
+    },
+    "noticeDateField": {
+      "field": "noticeDate",
+      "outputId": "calendarDays",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "2026-03-04",
+        57
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "2026-02-30",
+          null
+        ],
+        [
+          "2024-12-31",
+          null
+        ],
+        [
+          "2028-01-01",
+          null
+        ]
+      ],
+      "basis": "Notice delivery date (strict UTC ISO YYYY-MM-DD within 2025-01-01..2027-12-31)"
+    },
+    "monthlyGrossPlnField": {
+      "field": "monthlyGrossPln",
+      "outputId": "ekwiwalentGrossPln",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "10000.00",
+        286800
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "1000000.01",
+          null
+        ],
+        [
+          "8,500.00",
+          null
+        ],
+        [
+          "8500.123",
+          null
+        ]
+      ],
+      "basis": "Monthly gross salary in PLN (0.00..1000000.00, ungrouped, <=2dp)"
+    },
+    "unusedLeaveDaysField": {
+      "field": "unusedLeaveDays",
+      "outputId": "unusedLeaveHours",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "10",
+        80
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "101",
+          null
+        ],
+        [
+          "5.5",
+          null
+        ]
+      ],
+      "basis": "Unused annual leave days (integer 0..100, 1 day = 8h)"
+    }
+  },
+  "boundaries": {
+    "tenure6MonthThreshold": {
+      "field": "tenureMonths",
+      "outputId": "noticeTier",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "5",
+        3
+      ],
+      "at": [
+        "6",
+        4
+      ],
+      "after": [
+        "7",
+        4
+      ],
+      "basis": "Art. 36 § 1 KP: <6 months = 2 weeks (tier 3); >=6 months = 1 month (tier 4)"
+    },
+    "tenure36MonthThreshold": {
+      "field": "tenureMonths",
+      "outputId": "jobSearchDays",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "35",
+        2
+      ],
+      "at": [
+        "36",
+        3
+      ],
+      "after": [
+        "37",
+        3
+      ],
+      "basis": "Art. 36 § 1 & Art. 37 KP: 35m = 1m notice (2 job-search days); 36m = 3m notice (3 job-search days) when employer terminates"
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "appId": "pl-wypowiedzenie",
+  "defaultEvaluationDate": "2026-06-01",
+  "defaults": {
+    "contractType": "indefinite_or_fixed",
+    "tenureMonths": "18",
+    "probationDuration": "eq_3m",
+    "terminatedBy": "employer",
+    "noticeDate": "2026-03-10",
+    "monthlyGrossPln": "8500.00",
+    "unusedLeaveDays": "6",
+    "fteRatio": "1_1"
+  },
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "grouped": ["8,500.00", null],
+      "min": "0",
+      "max": "100000000",
+      "extra": [
+        ["0.00", 0],
+        ["4806.00", 480600],
+        ["8500", 850000],
+        ["12000.00", 1200000],
+        ["-100.00", null],
+        ["8500.123", null]
+      ],
+      "basis": "PL-PLN-EKW: Non-negative PLN monthly gross salary parser (0.00..1000000.00, 2dp grosze, ungrouped, unsigned)"
+    },
+    "fields": {
+      "contractTypeField": {
+        "field": "contractType",
+        "outputId": "noticeTier",
+        "evaluationDate": "2026-06-01",
+        "valid": ["probation", 3],
+        "cases": [["", null], ["b2b", null], ["fixed", null]],
+        "basis": "Contract type enum (indefinite_or_fixed / probation)"
+      },
+      "tenureMonthsField": {
+        "field": "tenureMonths",
+        "outputId": "noticeTier",
+        "evaluationDate": "2026-06-01",
+        "valid": ["36", 5],
+        "cases": [["", null], ["-1", null], ["601", null], ["12.5", null]],
+        "basis": "Completed employment tenure in months (integer 0..600)"
+      },
+      "terminatedByField": {
+        "field": "terminatedBy",
+        "outputId": "jobSearchDays",
+        "evaluationDate": "2026-06-01",
+        "valid": ["employee", 0],
+        "cases": [["", null], ["mutual", null], ["court", null]],
+        "basis": "Terminating party enum (employer / employee) governing Art. 37 leave"
+      },
+      "noticeDateField": {
+        "field": "noticeDate",
+        "outputId": "calendarDays",
+        "evaluationDate": "2026-06-01",
+        "valid": ["2026-03-04", 57],
+        "cases": [["", null], ["2026-02-30", null], ["2024-12-31", null], ["2028-01-01", null]],
+        "basis": "Notice delivery date (strict UTC ISO YYYY-MM-DD within 2025-01-01..2027-12-31)"
+      },
+      "monthlyGrossPlnField": {
+        "field": "monthlyGrossPln",
+        "outputId": "ekwiwalentGrossPln",
+        "evaluationDate": "2026-06-01",
+        "valid": ["10000.00", 286800],
+        "cases": [["", null], ["-1.00", null], ["1000000.01", null], ["8,500.00", null], ["8500.123", null]],
+        "basis": "Monthly gross salary in PLN (0.00..1000000.00, ungrouped, <=2dp)"
+      },
+      "unusedLeaveDaysField": {
+        "field": "unusedLeaveDays",
+        "outputId": "unusedLeaveHours",
+        "evaluationDate": "2026-06-01",
+        "valid": ["10", 80],
+        "cases": [["", null], ["-1", null], ["101", null], ["5.5", null]],
+        "basis": "Unused annual leave days (integer 0..100, 1 day = 8h)"
+      }
+    },
+    "boundaries": {
+      "tenure6MonthThreshold": {
+        "field": "tenureMonths",
+        "outputId": "noticeTier",
+        "evaluationDate": "2026-06-01",
+        "before": ["5", 3],
+        "at": ["6", 4],
+        "after": ["7", 4],
+        "basis": "Art. 36 § 1 KP: <6 months = 2 weeks (tier 3); >=6 months = 1 month (tier 4)"
+      },
+      "tenure36MonthThreshold": {
+        "field": "tenureMonths",
+        "outputId": "jobSearchDays",
+        "evaluationDate": "2026-06-01",
+        "before": ["35", 2],
+        "at": ["36", 3],
+        "after": ["37", 3],
+        "basis": "Art. 36 § 1 & Art. 37 KP: 35m = 1m notice (2 job-search days); 36m = 3m notice (3 job-search days) when employer terminates"
+      }
+    }
+  },
+  "cases": [
+    ["O01", "Default / LAW-SPEC Case 2: 18m tenure, employer, 2026-03-10 -> 1m (ends 2026-04-30, 51d), 2 job-search days, Ekw 2437.92", {}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 51, "jobSearchDays": 2, "art37Eligible": true, "coeffHundredths": 2092, "dailyRatePln": 40631, "hourlyRatePln": 5079, "unusedLeaveHours": 48, "ekwiwalentGrossPln": 243792}, "2026-03-10 to 2026-04-30 = 51d; Art.37=2d; round(850000*100/2092)=40631; round(40631/8)=5079; 5079*48=243792"],
+    ["O02", "LAW-SPEC Case 1: 4m tenure, employer, Wed 2026-03-04 -> 2w (ends Sat 2026-03-21, 17d), 2 job-search days", {"tenureMonths": "4", "noticeDate": "2026-03-04"}, {"noticeTier": 3, "noticePeriodCode": "2_weeks", "calendarDays": 17, "jobSearchDays": 2, "art37Eligible": true}, "Wed dow=3 -> daysToSat=3 + 14 = 17d (Sat 2026-03-21); Art.37 employer 2w = 2d"],
+    ["O03", "LAW-SPEC Case 3: 36m tenure, employer, 2026-03-15 -> 3m (ends 2026-06-30, 107d), 3 job-search days", {"tenureMonths": "36", "noticeDate": "2026-03-15"}, {"noticeTier": 5, "noticePeriodCode": "3_months", "calendarDays": 107, "jobSearchDays": 3, "art37Eligible": true}, "2026-03-15 to 2026-06-30 = 107d; Art.37 employer 3m = 3d"],
+    ["O04", "LAW-SPEC Case 4: Probation 3m, employer, Wed 2026-03-04 -> 2w (17d), 2 job-search days", {"contractType": "probation", "probationDuration": "eq_3m", "noticeDate": "2026-03-04"}, {"noticeTier": 3, "noticePeriodCode": "2_weeks", "calendarDays": 17, "jobSearchDays": 2, "art37Eligible": true}, "Art.34 3m probation = 2w (17d); Art.37 >=2w employer = 2d"],
+    ["O05", "LAW-SPEC Case 5: Probation >2w & <3m, employer, Wed 2026-03-04 -> 1w (10d), 0 job-search days", {"contractType": "probation", "probationDuration": "gt_2w_lt_3m", "noticeDate": "2026-03-04"}, {"noticeTier": 2, "noticePeriodCode": "1_week", "calendarDays": 10, "jobSearchDays": 0, "art37Eligible": false}, "Art.34 <3m probation = 1w (3+7=10d, Sat 2026-03-14); <2w -> Art.37 = 0d"],
+    ["O06", "LAW-SPEC Case 6 (T2 Art.37 fix): 36m tenure, employee resignation -> 3m (107d), 0 job-search days", {"tenureMonths": "36", "terminatedBy": "employee", "noticeDate": "2026-03-15"}, {"noticeTier": 5, "noticePeriodCode": "3_months", "calendarDays": 107, "jobSearchDays": 0, "art37Eligible": false}, "Employee resignation -> Art.37 strictly 0 days"],
+    ["O07", "T2 Art.37 fix: 18m tenure, employee resignation -> 1m (51d), 0 job-search days", {"tenureMonths": "18", "terminatedBy": "employee", "noticeDate": "2026-03-10"}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 51, "jobSearchDays": 0, "art37Eligible": false}, "Employee resignation 1m -> Art.37 = 0d"],
+    ["O08", "T2 Art.37 fix: 4m tenure, employee resignation -> 2w (17d), 0 job-search days", {"tenureMonths": "4", "terminatedBy": "employee", "noticeDate": "2026-03-04"}, {"noticeTier": 3, "noticePeriodCode": "2_weeks", "calendarDays": 17, "jobSearchDays": 0, "art37Eligible": false}, "Employee resignation 2w -> Art.37 = 0d"],
+    ["O09", "T2 Art.37 fix: Probation 3m, employee resignation -> 2w (17d), 0 job-search days", {"contractType": "probation", "probationDuration": "eq_3m", "terminatedBy": "employee", "noticeDate": "2026-03-04"}, {"noticeTier": 3, "noticePeriodCode": "2_weeks", "calendarDays": 17, "jobSearchDays": 0, "art37Eligible": false}, "Probation 3m employee resignation -> Art.37 = 0d"],
+    ["O10", "Probation <=2w, Mon 2026-03-02 -> 3 working days (3 cal days, Thu 03-05), 0 job-search days", {"contractType": "probation", "probationDuration": "le_2w", "noticeDate": "2026-03-02"}, {"noticeTier": 1, "noticePeriodCode": "3_working_days", "calendarDays": 3, "jobSearchDays": 0, "art37Eligible": false}, "Mon dow=1 < 4 -> 3 cal days; Art.37 = 0d"],
+    ["O11", "Probation <=2w, Thu 2026-03-05 -> 3 working days crossing Sunday (4 cal days, Mon 03-09), 0 job-search days", {"contractType": "probation", "probationDuration": "le_2w", "noticeDate": "2026-03-05"}, {"noticeTier": 1, "noticePeriodCode": "3_working_days", "calendarDays": 4, "jobSearchDays": 0, "art37Eligible": false}, "Thu dow=4 >= 4 -> crosses Sun -> 4 cal days"],
+    ["O12", "Probation <=2w, Sat 2026-03-07 -> 3 working days crossing Sunday (4 cal days, Wed 03-11)", {"contractType": "probation", "probationDuration": "le_2w", "noticeDate": "2026-03-07"}, {"noticeTier": 1, "noticePeriodCode": "3_working_days", "calendarDays": 4, "jobSearchDays": 0}, "Sat dow=6 >= 4 -> crosses Sun -> 4 cal days"],
+    ["O13", "Probation <=2w, Sun 2026-03-08 -> 3 working days (3 cal days, Wed 03-11)", {"contractType": "probation", "probationDuration": "le_2w", "noticeDate": "2026-03-08"}, {"noticeTier": 1, "noticePeriodCode": "3_working_days", "calendarDays": 3, "jobSearchDays": 0}, "Sun dow=0 < 4 -> Mon,Tue,Wed = 3 cal days"],
+    ["O14", "Boundary: Tenure 0m, Sat 2026-03-07 -> 2w ends Sat 2026-03-21 (14d), 2 job-search days", {"tenureMonths": "0", "noticeDate": "2026-03-07"}, {"noticeTier": 3, "noticePeriodCode": "2_weeks", "calendarDays": 14, "jobSearchDays": 2}, "Sat dow=6 -> daysToSat=0 + 14 = 14d", null, "boundary"],
+    ["O15", "Boundary: Tenure 5m, Sun 2026-03-08 -> 2w ends Sat 2026-03-28 (20d), 2 job-search days", {"tenureMonths": "5", "noticeDate": "2026-03-08"}, {"noticeTier": 3, "noticePeriodCode": "2_weeks", "calendarDays": 20, "jobSearchDays": 2}, "Sun dow=0 -> daysToSat=6 + 14 = 20d", null, "boundary"],
+    ["O16", "Boundary: Tenure 6m, 2026-03-10 -> 1m (51d), 2 job-search days", {"tenureMonths": "6", "noticeDate": "2026-03-10"}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 51, "jobSearchDays": 2}, "Exact 6m -> 1m notice tier", null, "boundary"],
+    ["O17", "Boundary: Tenure 35m, 2026-03-10 -> 1m (51d), 2 job-search days", {"tenureMonths": "35", "noticeDate": "2026-03-10"}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 51, "jobSearchDays": 2}, "35m < 36m -> 1m notice, 2 job-search days", null, "boundary"],
+    ["O18", "Boundary: Tenure 36m, 2026-03-10 -> 3m (112d, ends 2026-06-30), 3 job-search days", {"tenureMonths": "36", "noticeDate": "2026-03-10"}, {"noticeTier": 5, "noticePeriodCode": "3_months", "calendarDays": 112, "jobSearchDays": 3}, "2026-03-10 (434) to 2026-06-30 (546) = 112d; Art.37 = 3d", null, "boundary"],
+    ["O19", "Month-end Jan 2026: 1m notice delivered 2026-01-15 -> ends Feb 28 2026 (44d)", {"tenureMonths": "12", "noticeDate": "2026-01-15"}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 44, "jobSearchDays": 2}, "2026 non-leap Feb 28 (424) - Jan 15 (380) = 44d"],
+    ["O20", "Month-end Jan 31 2026: 1m notice delivered 2026-01-31 -> ends Feb 28 2026 (28d)", {"tenureMonths": "12", "noticeDate": "2026-01-31"}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 28, "jobSearchDays": 2}, "Jan 31 (396) to Feb 28 (424) = 28d", null, "boundary"],
+    ["O21", "Year-crossing Dec 2026: 1m notice delivered 2026-12-10 -> ends Jan 31 2027 (52d)", {"tenureMonths": "12", "noticeDate": "2026-12-10"}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 52, "jobSearchDays": 2}, "Dec 10 2026 (709) to Jan 31 2027 (761) = 52d"],
+    ["O22", "Year-crossing Dec 2026: 3m notice delivered 2026-12-10 -> ends Mar 31 2027 (111d), 3 job-search days", {"tenureMonths": "48", "noticeDate": "2026-12-10"}, {"noticeTier": 5, "noticePeriodCode": "3_months", "calendarDays": 111, "jobSearchDays": 3}, "Dec 10 2026 (709) to Mar 31 2027 (820) = 111d"],
+    ["O23", "Probation 1w delivered Sat 2026-03-07 -> ends Sat 2026-03-14 (7d), 0 job-search days", {"contractType": "probation", "probationDuration": "gt_2w_lt_3m", "noticeDate": "2026-03-07"}, {"noticeTier": 2, "noticePeriodCode": "1_week", "calendarDays": 7, "jobSearchDays": 0}, "Sat dow=6 -> daysToSat=0 + 7 = 7d"],
+    ["O24", "Probation 1w delivered Sun 2026-03-08 -> ends Sat 2026-03-21 (13d), 0 job-search days", {"contractType": "probation", "probationDuration": "gt_2w_lt_3m", "noticeDate": "2026-03-08"}, {"noticeTier": 2, "noticePeriodCode": "1_week", "calendarDays": 13, "jobSearchDays": 0}, "Sun dow=0 -> daysToSat=6 + 7 = 13d"],
+    ["O25", "Ekwiwalent 2026 min wage PLN 4,806, 1/1 FTE (20.92), 5d (40h) -> daily 229.73, hourly 28.72, total 1,148.80", {"monthlyGrossPln": "4806.00", "unusedLeaveDays": "5", "fteRatio": "1_1"}, {"coeffHundredths": 2092, "dailyRatePln": 22973, "hourlyRatePln": 2872, "unusedLeaveHours": 40, "ekwiwalentGrossPln": 114880}, "round(480600*100/2092)=22973; round(22973/8)=2872; 2872*40=114880"],
+    ["O26", "Ekwiwalent PLN 12,000, 1/1 FTE (20.92), 10d (80h) -> daily 573.61, hourly 71.70, total 5,736.00", {"monthlyGrossPln": "12000.00", "unusedLeaveDays": "10", "fteRatio": "1_1"}, {"coeffHundredths": 2092, "dailyRatePln": 57361, "hourlyRatePln": 7170, "unusedLeaveHours": 80, "ekwiwalentGrossPln": 573600}, "round(1200000*100/2092)=57361; round(57361/8)=7170; 7170*80=573600"],
+    ["O27", "Ekwiwalent part-time 3/4 FTE (15.69), PLN 6,000, 4d (32h) -> daily 382.41, hourly 47.80, total 1,529.60", {"monthlyGrossPln": "6000.00", "unusedLeaveDays": "4", "fteRatio": "3_4"}, {"coeffHundredths": 1569, "dailyRatePln": 38241, "hourlyRatePln": 4780, "unusedLeaveHours": 32, "ekwiwalentGrossPln": 152960}, "round(600000*100/1569)=38241; round(38241/8)=4780; 4780*32=152960"],
+    ["O28", "Ekwiwalent part-time 1/2 FTE (10.46), PLN 4,000, 5d (40h) -> daily 382.41, hourly 47.80, total 1,912.00", {"monthlyGrossPln": "4000.00", "unusedLeaveDays": "5", "fteRatio": "1_2"}, {"coeffHundredths": 1046, "dailyRatePln": 38241, "hourlyRatePln": 4780, "unusedLeaveHours": 40, "ekwiwalentGrossPln": 191200}, "round(400000*100/1046)=38241; round(38241/8)=4780; 4780*40=191200"],
+    ["O29", "Ekwiwalent part-time 1/3 FTE (6.97), PLN 3,000, 2d (16h) -> daily 430.42, hourly 53.80, total 860.80", {"monthlyGrossPln": "3000.00", "unusedLeaveDays": "2", "fteRatio": "1_3"}, {"coeffHundredths": 697, "dailyRatePln": 43042, "hourlyRatePln": 5380, "unusedLeaveHours": 16, "ekwiwalentGrossPln": 86080}, "round(300000*100/697)=43042; round(43042/8)=5380; 5380*16=86080"],
+    ["O30", "Ekwiwalent part-time 1/4 FTE (5.23), PLN 2,000, 3d (24h) -> daily 382.41, hourly 47.80, total 1,147.20", {"monthlyGrossPln": "2000.00", "unusedLeaveDays": "3", "fteRatio": "1_4"}, {"coeffHundredths": 523, "dailyRatePln": 38241, "hourlyRatePln": 4780, "unusedLeaveHours": 24, "ekwiwalentGrossPln": 114720}, "round(200000*100/523)=38241; round(38241/8)=4780; 4780*24=114720"],
+    ["O31", "Boundary: Zero unused leave days -> ekwiwalent 0.00 PLN, notice period unaffected", {"unusedLeaveDays": "0"}, {"unusedLeaveHours": 0, "ekwiwalentGrossPln": 0, "calendarDays": 51, "jobSearchDays": 2}, "0 unused days -> 0 hours -> 0 groszy", null, "boundary"],
+    ["O32", "Boundary: Zero monthly gross salary -> daily/hourly/ekwiwalent 0.00 PLN", {"monthlyGrossPln": "0.00", "unusedLeaveDays": "6"}, {"dailyRatePln": 0, "hourlyRatePln": 0, "unusedLeaveHours": 48, "ekwiwalentGrossPln": 0}, "0 salary -> 0 ekwiwalent", null, "boundary"],
+    ["O33", "Boundary: 2026-01-01 effective window start, 18m tenure -> ends Feb 28 2026 (58d)", {"noticeDate": "2026-01-01", "tenureMonths": "18"}, {"noticeTier": 4, "noticePeriodCode": "1_month", "calendarDays": 58, "jobSearchDays": 2}, "2026-01-01 (366) to 2026-02-28 (424) = 58d", "2026-01-01", "boundary"],
+    ["O34", "Boundary: 2026-12-31 effective window end, 36m tenure -> ends Mar 31 2027 (90d), 3 job-search days", {"noticeDate": "2026-12-31", "tenureMonths": "36"}, {"noticeTier": 5, "noticePeriodCode": "3_months", "calendarDays": 90, "jobSearchDays": 3}, "2026-12-31 (730) to 2027-03-31 (820) = 90d", "2026-12-31", "boundary"]
+  ]
+}

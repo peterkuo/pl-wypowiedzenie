@@ -1,0 +1,80 @@
+{
+  "slug": "pl-wypowiedzenie",
+  "region": "PL",
+  "modelFamily": "M06",
+  "defaultLang": "pl",
+  "themeColor": "#b91c1c",
+  "bgColor": "#f6f4ef",
+  "displayNameEn": "Poland Notice Period & Ekwiwalent Calculator (2026)",
+  "displayNameZh": "波蘭解約通知期與年假折現 2026 試算",
+  "shortName": "PL Notice & Ekwiwalent",
+  "descriptionEn": "Calculate Polish Labor Code (Kodeks pracy 2026) employment notice periods (2w Saturday, 1m/3m month-end, probation 3d/1w/2w), Art. 37 paid job-search leave days (2d/3d on employer termination), and Art. 171 unused leave cash equivalent (2026 coefficient 20.92) offline.",
+  "langs": ["pl", "en", "zh-TW"],
+  "presets": {
+    "std1m": {
+      "contractType": "indefinite_or_fixed",
+      "tenureMonths": "18",
+      "probationDuration": "eq_3m",
+      "terminatedBy": "employer",
+      "noticeDate": "2026-03-10",
+      "monthlyGrossPln": "8500.00",
+      "unusedLeaveDays": "6",
+      "fteRatio": "1_1"
+    },
+    "std2w": {
+      "contractType": "indefinite_or_fixed",
+      "tenureMonths": "4",
+      "probationDuration": "eq_3m",
+      "terminatedBy": "employer",
+      "noticeDate": "2026-03-04",
+      "monthlyGrossPln": "6200.00",
+      "unusedLeaveDays": "3",
+      "fteRatio": "1_1"
+    },
+    "std3m": {
+      "contractType": "indefinite_or_fixed",
+      "tenureMonths": "36",
+      "probationDuration": "eq_3m",
+      "terminatedBy": "employer",
+      "noticeDate": "2026-03-15",
+      "monthlyGrossPln": "12000.00",
+      "unusedLeaveDays": "10",
+      "fteRatio": "1_1"
+    },
+    "resign3m": {
+      "contractType": "indefinite_or_fixed",
+      "tenureMonths": "36",
+      "probationDuration": "eq_3m",
+      "terminatedBy": "employee",
+      "noticeDate": "2026-03-15",
+      "monthlyGrossPln": "12000.00",
+      "unusedLeaveDays": "10",
+      "fteRatio": "1_1"
+    }
+  },
+  "directoryNames": {
+    "en": "PL Notice & Ekwiwalent (Poland)",
+    "zh-TW": "波蘭解約通知期與年假折現",
+    "zh-CN": "波兰解约通知期与年假折现",
+    "ja": "ポーランド解約予告・有給精算",
+    "ko": "폴란드 해지 통지·연차 수당",
+    "es": "Preaviso y Vacaciones (Polonia)",
+    "pt": "Aviso Prévio e Férias (Polônia)",
+    "fr": "Préavis et Congés (Pologne)",
+    "de": "Kündigungsfrist & Urlaub (Polen)",
+    "it": "Preavviso e Ferie (Polonia)",
+    "ru": "Уведомление и отпуск (Польша)",
+    "tr": "Polonya İhbar ve İzin Ücreti",
+    "ar": "إشعار الإنهاء والإجازات (بولندا)",
+    "hi": "पोलैंड नोटिस और अवकाश नकद",
+    "bn": "পোল্যান্ড নোটিশ ও ছুটি ভাতা",
+    "id": "Notis & Kompensasi Cuti (Polandia)",
+    "vi": "Báo trước & Phép tồn (Ba Lan)",
+    "th": "แจ้งเลิกจ้างและวันลาคงเหลือ (โปแลนด์)"
+  },
+  "lawScopeZh": "波蘭 2026 勞動法解約通知期（Art. 30 § 2¹ 週六結算、Art. 36 § 1 兩週／一月／三月、Art. 34 試用期 3 工作日／1 週／2 週）、Art. 37 雇主解僱專屬有薪求職假（2 日／3 日）與 Art. 171 未休年假折現（2026 係數 20.92）之桌機雙欄、手機觸控與 A4 列印",
+  "taskSummaryZh": "波蘭 2026 解約通知期、Art. 37 求職假與年假折現即時試算、情境預設、CSV 匯出與 A4 列印",
+  "phoneMinimumZh": "觸控目標 ≥ 44px，首屏即見 3 項核心 KPI 指標（通知期與結束日、Art. 37 求職假天數、年假折現總額）與完整明細",
+  "phoneReasonZh": "行動裝置快速核對 2026 波蘭勞動法通知期結束日、Art. 37 有薪求職假天數與年假折現",
+  "desktopReasonZh": "桌面瀏覽器核對 2026 Kodeks pracy Art. 30/34/36/37/171 計算明細、CSV 匯出與 A4 列印存檔"
+}

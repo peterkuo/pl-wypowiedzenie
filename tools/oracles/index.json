@@ -1,0 +1,1263 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "pl-wypowiedzenie",
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "grouped": [
+        "8,500.00",
+        null
+      ],
+      "min": "0",
+      "max": "100000000",
+      "extra": [
+        [
+          "0.00",
+          0
+        ],
+        [
+          "4806.00",
+          480600
+        ],
+        [
+          "8500",
+          850000
+        ],
+        [
+          "12000.00",
+          1200000
+        ],
+        [
+          "-100.00",
+          null
+        ],
+        [
+          "8500.123",
+          null
+        ]
+      ],
+      "basis": "PL-PLN-EKW: Non-negative PLN monthly gross salary parser (0.00..1000000.00, 2dp grosze, ungrouped, unsigned)"
+    },
+    "fields": {
+      "contractTypeField": {
+        "field": "contractType",
+        "outputId": "noticeTier",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "probation",
+          3
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "b2b",
+            null
+          ],
+          [
+            "fixed",
+            null
+          ]
+        ],
+        "basis": "Contract type enum (indefinite_or_fixed / probation)"
+      },
+      "tenureMonthsField": {
+        "field": "tenureMonths",
+        "outputId": "noticeTier",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "36",
+          5
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "601",
+            null
+          ],
+          [
+            "12.5",
+            null
+          ]
+        ],
+        "basis": "Completed employment tenure in months (integer 0..600)"
+      },
+      "terminatedByField": {
+        "field": "terminatedBy",
+        "outputId": "jobSearchDays",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "employee",
+          0
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "mutual",
+            null
+          ],
+          [
+            "court",
+            null
+          ]
+        ],
+        "basis": "Terminating party enum (employer / employee) governing Art. 37 leave"
+      },
+      "noticeDateField": {
+        "field": "noticeDate",
+        "outputId": "calendarDays",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "2026-03-04",
+          57
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "2026-02-30",
+            null
+          ],
+          [
+            "2024-12-31",
+            null
+          ],
+          [
+            "2028-01-01",
+            null
+          ]
+        ],
+        "basis": "Notice delivery date (strict UTC ISO YYYY-MM-DD within 2025-01-01..2027-12-31)"
+      },
+      "monthlyGrossPlnField": {
+        "field": "monthlyGrossPln",
+        "outputId": "ekwiwalentGrossPln",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "10000.00",
+          286800
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1.00",
+            null
+          ],
+          [
+            "1000000.01",
+            null
+          ],
+          [
+            "8,500.00",
+            null
+          ],
+          [
+            "8500.123",
+            null
+          ]
+        ],
+        "basis": "Monthly gross salary in PLN (0.00..1000000.00, ungrouped, <=2dp)"
+      },
+      "unusedLeaveDaysField": {
+        "field": "unusedLeaveDays",
+        "outputId": "unusedLeaveHours",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "10",
+          80
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "101",
+            null
+          ],
+          [
+            "5.5",
+            null
+          ]
+        ],
+        "basis": "Unused annual leave days (integer 0..100, 1 day = 8h)"
+      }
+    },
+    "boundaries": {
+      "tenure6MonthThreshold": {
+        "field": "tenureMonths",
+        "outputId": "noticeTier",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "5",
+          3
+        ],
+        "at": [
+          "6",
+          4
+        ],
+        "after": [
+          "7",
+          4
+        ],
+        "basis": "Art. 36 § 1 KP: <6 months = 2 weeks (tier 3); >=6 months = 1 month (tier 4)"
+      },
+      "tenure36MonthThreshold": {
+        "field": "tenureMonths",
+        "outputId": "jobSearchDays",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "35",
+          2
+        ],
+        "at": [
+          "36",
+          3
+        ],
+        "after": [
+          "37",
+          3
+        ],
+        "basis": "Art. 36 § 1 & Art. 37 KP: 35m = 1m notice (2 job-search days); 36m = 3m notice (3 job-search days) when employer terminates"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "O01",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 51,
+        "jobSearchDays": 2,
+        "art37Eligible": true,
+        "coeffHundredths": 2092,
+        "dailyRatePln": 40631,
+        "hourlyRatePln": 5079,
+        "unusedLeaveHours": 48,
+        "ekwiwalentGrossPln": 243792
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Default / LAW-SPEC Case 2: 18m tenure, employer, 2026-03-10 -> 1m (ends 2026-04-30, 51d), 2 job-search days, Ekw 2437.92 — 2026-03-10 to 2026-04-30 = 51d; Art.37=2d; round(850000*100/2092)=40631; round(40631/8)=5079; 5079*48=243792"
+      ]
+    },
+    {
+      "id": "O02",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "4",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-04",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 3,
+        "noticePeriodCode": "2_weeks",
+        "calendarDays": 17,
+        "jobSearchDays": 2,
+        "art37Eligible": true
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 1: 4m tenure, employer, Wed 2026-03-04 -> 2w (ends Sat 2026-03-21, 17d), 2 job-search days — Wed dow=3 -> daysToSat=3 + 14 = 17d (Sat 2026-03-21); Art.37 employer 2w = 2d"
+      ]
+    },
+    {
+      "id": "O03",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "36",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-15",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 5,
+        "noticePeriodCode": "3_months",
+        "calendarDays": 107,
+        "jobSearchDays": 3,
+        "art37Eligible": true
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 3: 36m tenure, employer, 2026-03-15 -> 3m (ends 2026-06-30, 107d), 3 job-search days — 2026-03-15 to 2026-06-30 = 107d; Art.37 employer 3m = 3d"
+      ]
+    },
+    {
+      "id": "O04",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-04",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 3,
+        "noticePeriodCode": "2_weeks",
+        "calendarDays": 17,
+        "jobSearchDays": 2,
+        "art37Eligible": true
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 4: Probation 3m, employer, Wed 2026-03-04 -> 2w (17d), 2 job-search days — Art.34 3m probation = 2w (17d); Art.37 >=2w employer = 2d"
+      ]
+    },
+    {
+      "id": "O05",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "gt_2w_lt_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-04",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 2,
+        "noticePeriodCode": "1_week",
+        "calendarDays": 10,
+        "jobSearchDays": 0,
+        "art37Eligible": false
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 5: Probation >2w & <3m, employer, Wed 2026-03-04 -> 1w (10d), 0 job-search days — Art.34 <3m probation = 1w (3+7=10d, Sat 2026-03-14); <2w -> Art.37 = 0d"
+      ]
+    },
+    {
+      "id": "O06",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "36",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employee",
+        "noticeDate": "2026-03-15",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 5,
+        "noticePeriodCode": "3_months",
+        "calendarDays": 107,
+        "jobSearchDays": 0,
+        "art37Eligible": false
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 6 (T2 Art.37 fix): 36m tenure, employee resignation -> 3m (107d), 0 job-search days — Employee resignation -> Art.37 strictly 0 days"
+      ]
+    },
+    {
+      "id": "O07",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employee",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 51,
+        "jobSearchDays": 0,
+        "art37Eligible": false
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "T2 Art.37 fix: 18m tenure, employee resignation -> 1m (51d), 0 job-search days — Employee resignation 1m -> Art.37 = 0d"
+      ]
+    },
+    {
+      "id": "O08",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "4",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employee",
+        "noticeDate": "2026-03-04",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 3,
+        "noticePeriodCode": "2_weeks",
+        "calendarDays": 17,
+        "jobSearchDays": 0,
+        "art37Eligible": false
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "T2 Art.37 fix: 4m tenure, employee resignation -> 2w (17d), 0 job-search days — Employee resignation 2w -> Art.37 = 0d"
+      ]
+    },
+    {
+      "id": "O09",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employee",
+        "noticeDate": "2026-03-04",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 3,
+        "noticePeriodCode": "2_weeks",
+        "calendarDays": 17,
+        "jobSearchDays": 0,
+        "art37Eligible": false
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "T2 Art.37 fix: Probation 3m, employee resignation -> 2w (17d), 0 job-search days — Probation 3m employee resignation -> Art.37 = 0d"
+      ]
+    },
+    {
+      "id": "O10",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "le_2w",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-02",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 1,
+        "noticePeriodCode": "3_working_days",
+        "calendarDays": 3,
+        "jobSearchDays": 0,
+        "art37Eligible": false
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Probation <=2w, Mon 2026-03-02 -> 3 working days (3 cal days, Thu 03-05), 0 job-search days — Mon dow=1 < 4 -> 3 cal days; Art.37 = 0d"
+      ]
+    },
+    {
+      "id": "O11",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "le_2w",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-05",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 1,
+        "noticePeriodCode": "3_working_days",
+        "calendarDays": 4,
+        "jobSearchDays": 0,
+        "art37Eligible": false
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Probation <=2w, Thu 2026-03-05 -> 3 working days crossing Sunday (4 cal days, Mon 03-09), 0 job-search days — Thu dow=4 >= 4 -> crosses Sun -> 4 cal days"
+      ]
+    },
+    {
+      "id": "O12",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "le_2w",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-07",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 1,
+        "noticePeriodCode": "3_working_days",
+        "calendarDays": 4,
+        "jobSearchDays": 0
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Probation <=2w, Sat 2026-03-07 -> 3 working days crossing Sunday (4 cal days, Wed 03-11) — Sat dow=6 >= 4 -> crosses Sun -> 4 cal days"
+      ]
+    },
+    {
+      "id": "O13",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "le_2w",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-08",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 1,
+        "noticePeriodCode": "3_working_days",
+        "calendarDays": 3,
+        "jobSearchDays": 0
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Probation <=2w, Sun 2026-03-08 -> 3 working days (3 cal days, Wed 03-11) — Sun dow=0 < 4 -> Mon,Tue,Wed = 3 cal days"
+      ]
+    },
+    {
+      "id": "O14",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "0",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-07",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 3,
+        "noticePeriodCode": "2_weeks",
+        "calendarDays": 14,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: Tenure 0m, Sat 2026-03-07 -> 2w ends Sat 2026-03-21 (14d), 2 job-search days — Sat dow=6 -> daysToSat=0 + 14 = 14d"
+      ]
+    },
+    {
+      "id": "O15",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "5",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-08",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 3,
+        "noticePeriodCode": "2_weeks",
+        "calendarDays": 20,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: Tenure 5m, Sun 2026-03-08 -> 2w ends Sat 2026-03-28 (20d), 2 job-search days — Sun dow=0 -> daysToSat=6 + 14 = 20d"
+      ]
+    },
+    {
+      "id": "O16",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "6",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 51,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: Tenure 6m, 2026-03-10 -> 1m (51d), 2 job-search days — Exact 6m -> 1m notice tier"
+      ]
+    },
+    {
+      "id": "O17",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "35",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 51,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: Tenure 35m, 2026-03-10 -> 1m (51d), 2 job-search days — 35m < 36m -> 1m notice, 2 job-search days"
+      ]
+    },
+    {
+      "id": "O18",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "36",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 5,
+        "noticePeriodCode": "3_months",
+        "calendarDays": 112,
+        "jobSearchDays": 3
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: Tenure 36m, 2026-03-10 -> 3m (112d, ends 2026-06-30), 3 job-search days — 2026-03-10 (434) to 2026-06-30 (546) = 112d; Art.37 = 3d"
+      ]
+    },
+    {
+      "id": "O19",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "12",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-01-15",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 44,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Month-end Jan 2026: 1m notice delivered 2026-01-15 -> ends Feb 28 2026 (44d) — 2026 non-leap Feb 28 (424) - Jan 15 (380) = 44d"
+      ]
+    },
+    {
+      "id": "O20",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "12",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-01-31",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 28,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Month-end Jan 31 2026: 1m notice delivered 2026-01-31 -> ends Feb 28 2026 (28d) — Jan 31 (396) to Feb 28 (424) = 28d"
+      ]
+    },
+    {
+      "id": "O21",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "12",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-12-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 52,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Year-crossing Dec 2026: 1m notice delivered 2026-12-10 -> ends Jan 31 2027 (52d) — Dec 10 2026 (709) to Jan 31 2027 (761) = 52d"
+      ]
+    },
+    {
+      "id": "O22",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "48",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-12-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 5,
+        "noticePeriodCode": "3_months",
+        "calendarDays": 111,
+        "jobSearchDays": 3
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Year-crossing Dec 2026: 3m notice delivered 2026-12-10 -> ends Mar 31 2027 (111d), 3 job-search days — Dec 10 2026 (709) to Mar 31 2027 (820) = 111d"
+      ]
+    },
+    {
+      "id": "O23",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "gt_2w_lt_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-07",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 2,
+        "noticePeriodCode": "1_week",
+        "calendarDays": 7,
+        "jobSearchDays": 0
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Probation 1w delivered Sat 2026-03-07 -> ends Sat 2026-03-14 (7d), 0 job-search days — Sat dow=6 -> daysToSat=0 + 7 = 7d"
+      ]
+    },
+    {
+      "id": "O24",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "probation",
+        "tenureMonths": "18",
+        "probationDuration": "gt_2w_lt_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-08",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 2,
+        "noticePeriodCode": "1_week",
+        "calendarDays": 13,
+        "jobSearchDays": 0
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Probation 1w delivered Sun 2026-03-08 -> ends Sat 2026-03-21 (13d), 0 job-search days — Sun dow=0 -> daysToSat=6 + 7 = 13d"
+      ]
+    },
+    {
+      "id": "O25",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "4806.00",
+        "unusedLeaveDays": "5",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "coeffHundredths": 2092,
+        "dailyRatePln": 22973,
+        "hourlyRatePln": 2872,
+        "unusedLeaveHours": 40,
+        "ekwiwalentGrossPln": 114880
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Ekwiwalent 2026 min wage PLN 4,806, 1/1 FTE (20.92), 5d (40h) -> daily 229.73, hourly 28.72, total 1,148.80 — round(480600*100/2092)=22973; round(22973/8)=2872; 2872*40=114880"
+      ]
+    },
+    {
+      "id": "O26",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "12000.00",
+        "unusedLeaveDays": "10",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "coeffHundredths": 2092,
+        "dailyRatePln": 57361,
+        "hourlyRatePln": 7170,
+        "unusedLeaveHours": 80,
+        "ekwiwalentGrossPln": 573600
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Ekwiwalent PLN 12,000, 1/1 FTE (20.92), 10d (80h) -> daily 573.61, hourly 71.70, total 5,736.00 — round(1200000*100/2092)=57361; round(57361/8)=7170; 7170*80=573600"
+      ]
+    },
+    {
+      "id": "O27",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "6000.00",
+        "unusedLeaveDays": "4",
+        "fteRatio": "3_4"
+      },
+      "expected": {
+        "coeffHundredths": 1569,
+        "dailyRatePln": 38241,
+        "hourlyRatePln": 4780,
+        "unusedLeaveHours": 32,
+        "ekwiwalentGrossPln": 152960
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Ekwiwalent part-time 3/4 FTE (15.69), PLN 6,000, 4d (32h) -> daily 382.41, hourly 47.80, total 1,529.60 — round(600000*100/1569)=38241; round(38241/8)=4780; 4780*32=152960"
+      ]
+    },
+    {
+      "id": "O28",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "4000.00",
+        "unusedLeaveDays": "5",
+        "fteRatio": "1_2"
+      },
+      "expected": {
+        "coeffHundredths": 1046,
+        "dailyRatePln": 38241,
+        "hourlyRatePln": 4780,
+        "unusedLeaveHours": 40,
+        "ekwiwalentGrossPln": 191200
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Ekwiwalent part-time 1/2 FTE (10.46), PLN 4,000, 5d (40h) -> daily 382.41, hourly 47.80, total 1,912.00 — round(400000*100/1046)=38241; round(38241/8)=4780; 4780*40=191200"
+      ]
+    },
+    {
+      "id": "O29",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "3000.00",
+        "unusedLeaveDays": "2",
+        "fteRatio": "1_3"
+      },
+      "expected": {
+        "coeffHundredths": 697,
+        "dailyRatePln": 43042,
+        "hourlyRatePln": 5380,
+        "unusedLeaveHours": 16,
+        "ekwiwalentGrossPln": 86080
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Ekwiwalent part-time 1/3 FTE (6.97), PLN 3,000, 2d (16h) -> daily 430.42, hourly 53.80, total 860.80 — round(300000*100/697)=43042; round(43042/8)=5380; 5380*16=86080"
+      ]
+    },
+    {
+      "id": "O30",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "2000.00",
+        "unusedLeaveDays": "3",
+        "fteRatio": "1_4"
+      },
+      "expected": {
+        "coeffHundredths": 523,
+        "dailyRatePln": 38241,
+        "hourlyRatePln": 4780,
+        "unusedLeaveHours": 24,
+        "ekwiwalentGrossPln": 114720
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Ekwiwalent part-time 1/4 FTE (5.23), PLN 2,000, 3d (24h) -> daily 382.41, hourly 47.80, total 1,147.20 — round(200000*100/523)=38241; round(38241/8)=4780; 4780*24=114720"
+      ]
+    },
+    {
+      "id": "O31",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "0",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "unusedLeaveHours": 0,
+        "ekwiwalentGrossPln": 0,
+        "calendarDays": 51,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: Zero unused leave days -> ekwiwalent 0.00 PLN, notice period unaffected — 0 unused days -> 0 hours -> 0 groszy"
+      ]
+    },
+    {
+      "id": "O32",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-03-10",
+        "monthlyGrossPln": "0.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "dailyRatePln": 0,
+        "hourlyRatePln": 0,
+        "unusedLeaveHours": 48,
+        "ekwiwalentGrossPln": 0
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: Zero monthly gross salary -> daily/hourly/ekwiwalent 0.00 PLN — 0 salary -> 0 ekwiwalent"
+      ]
+    },
+    {
+      "id": "O33",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-01-01",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "18",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-01-01",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 4,
+        "noticePeriodCode": "1_month",
+        "calendarDays": 58,
+        "jobSearchDays": 2
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: 2026-01-01 effective window start, 18m tenure -> ends Feb 28 2026 (58d) — 2026-01-01 (366) to 2026-02-28 (424) = 58d"
+      ]
+    },
+    {
+      "id": "O34",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-12-31",
+      "ruleVersion": "pl-wypowiedzenie-2026",
+      "input": {
+        "contractType": "indefinite_or_fixed",
+        "tenureMonths": "36",
+        "probationDuration": "eq_3m",
+        "terminatedBy": "employer",
+        "noticeDate": "2026-12-31",
+        "monthlyGrossPln": "8500.00",
+        "unusedLeaveDays": "6",
+        "fteRatio": "1_1"
+      },
+      "expected": {
+        "noticeTier": 5,
+        "noticePeriodCode": "3_months",
+        "calendarDays": 90,
+        "jobSearchDays": 3
+      },
+      "sourceRefs": [
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141"
+      ],
+      "derivation": [
+        "Boundary: 2026-12-31 effective window end, 36m tenure -> ends Mar 31 2027 (90d), 3 job-search days — 2026-12-31 (730) to 2027-03-31 (820) = 90d"
+      ]
+    }
+  ]
+}

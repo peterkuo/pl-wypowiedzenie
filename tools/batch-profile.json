@@ -1,0 +1,69 @@
+{
+  "version": "1.2.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "PL-PLN-EKW: Non-negative PLN monthly gross salary parser (0.00..1000000.00, 2dp grosze, ungrouped, unsigned)",
+      "regional": true
+    },
+    "contractTypeField": {
+      "kind": "field",
+      "basis": "Contract type enum (indefinite_or_fixed / probation)",
+      "regional": true
+    },
+    "tenureMonthsField": {
+      "kind": "field",
+      "basis": "Completed employment tenure in months (integer 0..600)",
+      "regional": true
+    },
+    "terminatedByField": {
+      "kind": "field",
+      "basis": "Terminating party enum (employer / employee) governing Art. 37 leave",
+      "regional": true
+    },
+    "noticeDateField": {
+      "kind": "field",
+      "basis": "Notice delivery date (strict UTC ISO YYYY-MM-DD within 2025-01-01..2027-12-31)",
+      "regional": true
+    },
+    "monthlyGrossPlnField": {
+      "kind": "field",
+      "basis": "Monthly gross salary in PLN (0.00..1000000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "unusedLeaveDaysField": {
+      "kind": "field",
+      "basis": "Unused annual leave days (integer 0..100, 1 day = 8h)",
+      "regional": true
+    },
+    "tenure6MonthThreshold": {
+      "kind": "boundary",
+      "basis": "Art. 36 § 1 KP: <6 months = 2 weeks (tier 3); >=6 months = 1 month (tier 4)",
+      "regional": true
+    },
+    "tenure36MonthThreshold": {
+      "kind": "boundary",
+      "basis": "Art. 36 § 1 & Art. 37 KP: 35m = 1m notice (2 job-search days); 36m = 3m notice (3 job-search days) when employer terminates",
+      "regional": true
+    }
+  }
+}

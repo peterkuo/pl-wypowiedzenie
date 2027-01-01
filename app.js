@@ -1,619 +1,497 @@
 'use strict';
 
 (() => {
-  const STORAGE_KEY = 'pl-wypowiedzenie.state.v1';
-  const LANG_KEY = 'pl-wypowiedzenie.language';
-  const SCHEMA_VERSION = 1;
+  const calc = globalThis.plWypowiedzenieCalc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-  const SAMPLES = {
-    standard: {
-      contractType: 'standard',
-      probationBand: '3m',
-      hireDate: '2024-03-01',
-      noticeDate: '2026-03-04',
-      shorten3m: false,
-      salaryGrosze: 850000,   // 8 500,00 PLN
-      variableGrosze: 0,
-      etatKey: '1/1',
-      leaveMode: 'days',
-      leaveAmount: 6,
-      customCoeff: null
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
+  );
+
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
+  }
+
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
+      }
+      return calc.compute(raw).ok === true;
     },
-    short: {
-      contractType: 'standard',
-      probationBand: '3m',
-      hireDate: '2025-11-15',
-      noticeDate: '2026-03-04',
-      shorten3m: false,
-      salaryGrosze: 620000,   // 6 200,00 PLN
-      variableGrosze: 0,
-      etatKey: '1/1',
-      leaveMode: 'days',
-      leaveAmount: 3,
-      customCoeff: null
-    },
-    long: {
-      contractType: 'standard',
-      probationBand: '3m',
-      hireDate: '2020-06-01',
-      noticeDate: '2026-03-04',
-      shorten3m: false,
-      salaryGrosze: 1200000,  // 12 000,00 PLN
-      variableGrosze: 80000,  // 800,00 PLN avg variable bonus
-      etatKey: '1/1',
-      leaveMode: 'days',
-      leaveAmount: 10,
-      customCoeff: null
-    }
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
   };
 
-  let sampleCycleIndex = 0;
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'pl';
+  let runtime = createDefaultState();
+  let drafts = {};
+  let undoSnapshot = null;
+  let undoTimer = null;
+  let lastResult = null;
 
-  function defaultState() {
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      ...SAMPLES.standard
-    };
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m.pl || {};
   }
 
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return defaultState();
-      return { ...defaultState(), ...parsed, schemaVersion: SCHEMA_VERSION };
-    } catch {
-      return defaultState();
-    }
+  function formatPlnGrosze(grosze, compact = false) {
+    const n = Number(grosze);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const sep = currentLang === 'pl' ? '\u00A0' : ',';
+    const dec = currentLang === 'pl' ? ',' : '.';
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+    const unit = (currentLang === 'pl' || compact) ? '\u00A0zł' : '\u00A0PLN';
+    return (neg ? '−' : '') + grouped + dec + rem + unit;
   }
 
-  let state = loadState();
-  let lastUndoSnapshot = null;
-  let activeTab = 'inputs';
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {}
+  function addCalendarDaysUtc(iso, addDays) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
+    if (!m || !Number.isFinite(addDays)) return null;
+    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + Math.round(addDays)));
+    if (Number.isNaN(dt.getTime())) return null;
+    const y = String(dt.getUTCFullYear()).padStart(4, '0');
+    const mo = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const da = String(dt.getUTCDate()).padStart(2, '0');
+    return { iso: `${y}-${mo}-${da}`, dow: dt.getUTCDay() };
   }
 
-  const el = id => document.getElementById(id);
-
-  const language = el('language');
-  const dialog = document.querySelector('dialog');
-  const toast = el('toast');
-  const toastText = el('toastText');
-  const toastUndo = el('toastUndo');
-  let toastTimer = 0;
-
-  function showToast(message, { undoState = null, durationMs = 2600 } = {}) {
-    if (!toast || !toastText) return;
-    clearTimeout(toastTimer);
-    toastText.textContent = String(message ?? '');
-    if (toastUndo && undoState) {
-      lastUndoSnapshot = undoState;
-      toastUndo.hidden = false;
-    } else if (toastUndo) {
-      lastUndoSnapshot = null;
-      toastUndo.hidden = true;
-    }
-    if (typeof toast.showPopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-      try { toast.showPopover(); } catch {}
-    }
-    toast.classList.add('show');
-    toastTimer = setTimeout(() => {
-      toast.classList.remove('show');
-      if (typeof toast.hidePopover === 'function') {
-        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-      }
-      lastUndoSnapshot = null;
-      if (toastUndo) toastUndo.hidden = true;
-    }, undoState ? 5000 : durationMs);
-  }
-
-  if (toastUndo) {
-    toastUndo.onclick = () => {
-      if (!lastUndoSnapshot) return;
-      state = { ...lastUndoSnapshot };
-      lastUndoSnapshot = null;
-      saveState();
-      syncFormFromState();
-      render();
-      showToast(currentMessages().restored);
-    };
-  }
-
-  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-  try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
-
-  function currentLang() {
-    return choice || detectLanguage(navigator.languages, navigator.language);
-  }
-
-  function currentMessages() {
-    return messages[currentLang()] || messages.en;
-  }
-
-  function formatPln(grosze, lang) {
-    const val = Math.round(grosze) / 100;
-    try {
-      return new Intl.NumberFormat(lang === 'pl' ? 'pl-PL' : 'en-GB', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      }).format(val) + ' zł';
-    } catch {
-      return val.toFixed(2).replace('.', ',') + ' zł';
-    }
-  }
-
-  function formatPlnInput(grosze) {
-    if (!grosze) return '';
-    return (grosze / 100).toFixed(2).replace('.', ',');
-  }
-
-  function formatDateWithDow(iso, dow, t, lang) {
+  function formatDateWithDow(iso, dow, d) {
     if (!iso) return '—';
-    const [y, m, d] = iso.split('-');
-    const dateLabel = lang === 'pl' ? `${d}.${m}.${y}` : iso;
-    const dowLabel = Number.isInteger(dow) ? t[`dow${dow}`] : '';
-    return dowLabel ? `${dateLabel} (${dowLabel})` : dateLabel;
+    const dowTxt = Number.isInteger(dow) ? (d[`dow${dow}`] || '') : '';
+    return dowTxt ? `${iso} (${dowTxt})` : iso;
   }
 
-  function formatTenure(ymd, t, lang) {
-    if (!ymd || !ymd.valid) return '—';
-    const parts = [];
-    if (ymd.years > 0) {
-      let unit = t.unitYears;
-      if (lang === 'pl') {
-        const mod10 = ymd.years % 10;
-        const mod100 = ymd.years % 100;
-        if (ymd.years === 1) unit = t.unitYear;
-        else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) unit = t.unitYears24;
-      } else if (ymd.years === 1) {
-        unit = t.unitYear;
-      }
-      parts.push(`${ymd.years} ${unit}`);
+  function noticeLabel(code, d, shortMode = false) {
+    const map = shortMode
+      ? { '3_working_days': d.p3wdShort, '1_week': d.p1wShort, '2_weeks': d.p2wShort, '1_month': d.p1mShort, '3_months': d.p3mShort }
+      : { '3_working_days': d.p3wd, '1_week': d.p1w, '2_weeks': d.p2w, '1_month': d.p1m, '3_months': d.p3m };
+    return map[code] || String(code || '—');
+  }
+
+  function setLang(lang, persist = true) {
+    currentLang = (lang === 'en' || lang === 'zh-TW') ? lang : 'pl';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
+    });
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
+    });
+    render();
+  }
+
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
+
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
+
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
+
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
+
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
     }
-    if (ymd.months > 0) parts.push(`${ymd.months} ${t.unitMonthShort}`);
-    if (ymd.days > 0 || parts.length === 0) parts.push(`${ymd.days} ${t.unitDayShort}`);
-    return parts.join(' ');
-  }
 
-  function formatPeriod(notice, t) {
-    if (!notice || !notice.valid) return '—';
-    if (notice.periodUnit === 'working_days') return `${notice.periodValue} ${t.unitWorkDays}`;
-    if (notice.periodUnit === 'weeks') return `${notice.periodValue} ${t.unitWeeks}`;
-    return `${notice.periodValue} ${t.unitMonths}`;
-  }
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
+    }
 
-  function switchTab(tab) {
-    activeTab = tab === 'result' ? 'result' : 'inputs';
-    const isInputs = activeTab === 'inputs';
-    el('tabInputs').setAttribute('aria-selected', String(isInputs));
-    el('tabResult').setAttribute('aria-selected', String(!isInputs));
-    el('panelInputs').classList.toggle('is-active', isInputs);
-    el('panelResult').classList.toggle('is-active', !isInputs);
-    const strip = el('mobileStrip');
-    if (strip) strip.hidden = !isInputs;
-  }
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
+    }
 
-  el('tabInputs').onclick = () => switchTab('inputs');
-  el('tabResult').onclick = () => switchTab('result');
-  el('stripOpenResult').onclick = () => switchTab('result');
-
-  function syncFormFromState() {
-    el('typeStandard').classList.toggle('is-selected', state.contractType === 'standard');
-    el('typeProbation').classList.toggle('is-selected', state.contractType === 'probation');
-    el('probationWrap').hidden = state.contractType !== 'probation';
-    el('hireDateField').hidden = state.contractType === 'probation';
-    el('probationBand').value = state.probationBand;
-    el('hireDate').value = state.hireDate;
-    el('noticeDate').value = state.noticeDate;
-    el('salaryPln').value = formatPlnInput(state.salaryGrosze);
-    el('etatSelect').value = state.etatKey;
-    el('leaveAmount').value = state.leaveAmount > 0 ? String(state.leaveAmount) : '';
-    el('unitDaysBtn').classList.toggle('is-selected', state.leaveMode === 'days');
-    el('unitHoursBtn').classList.toggle('is-selected', state.leaveMode === 'hours');
-    el('variablePln').value = formatPlnInput(state.variableGrosze);
-    el('customCoeff').value = state.customCoeff ? String(state.customCoeff) : '';
-    el('shorten3m').checked = Boolean(state.shorten3m);
-  }
-
-  function computeSnapshot() {
-    const notice = window.PLCalc.evaluateNoticePeriod({
-      contractType: state.contractType,
-      probationBand: state.probationBand,
-      hireDate: state.hireDate,
-      noticeDate: state.noticeDate,
-      shorten3m: state.shorten3m
-    });
-    const endDateIso = notice.valid ? notice.endDate : state.noticeDate;
-    const ekw = window.PLCalc.calculateEkwiwalent({
-      salaryGrosze: state.salaryGrosze,
-      variableGrosze: state.variableGrosze,
-      etatKey: state.etatKey,
-      leaveMode: state.leaveMode,
-      leaveAmount: state.leaveAmount,
-      endDateIso,
-      customCoeff: state.customCoeff
-    });
-    return { notice, ekw };
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
+    }
   }
 
   function render() {
-    const lang = currentLang();
-    const t = currentMessages();
-    const { notice, ekw } = computeSnapshot();
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
 
-    // Check R130 LAW_META.reviewDue against today's UTC date
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const duePassed = window.PLCalc.isLawReviewDue(todayIso);
-    const banner = el('lawReviewBanner');
-    if (banner) {
-      banner.hidden = !duePassed;
-      if (duePassed) {
-        el('lawReviewText').textContent = t.reviewBanner.replace('{due}', window.PLCalc.LAW_META.reviewDue);
+    syncInputsToDom();
+    renderAlerts();
+
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
+
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msNoticeVal', 'msJobSearchVal', 'msEkwVal',
+      'kpiNoticeVal', 'kpiEndDateVal', 'kpiJobSearchVal', 'kpiEkwVal',
+      'rowArticleVal', 'rowNoticeDateVal', 'rowEndDateVal', 'rowCalDaysVal',
+      'rowJobSearchVal', 'rowCoeffVal', 'rowDailyVal', 'rowEkwTotalVal'
+    ];
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
+    }
+
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
+
+    const effective = { ...runtime, ...drafts };
+    const noticeInfo = addCalendarDaysUtc(effective.noticeDate, 0);
+    const endInfo = addCalendarDaysUtc(effective.noticeDate, res.calendarDays);
+    const endIso = endInfo ? endInfo.iso : '—';
+    const articleStr = effective.contractType === 'probation'
+      ? 'Art. 34 & Art. 30 § 2¹ KP'
+      : 'Art. 36 § 1 & Art. 30 § 2¹ KP';
+    const coeffStr = (res.coeffHundredths / 100).toFixed(2).replace('.', currentLang === 'pl' ? ',' : '.');
+
+    setText('msNoticeVal', noticeLabel(res.noticePeriodCode, d, true));
+    setText('msJobSearchVal', `${res.jobSearchDays} ${d.workDaysUnit}`);
+    setText('msEkwVal', formatPlnGrosze(res.ekwiwalentGrossPln, true));
+
+    setText('kpiNoticeVal', noticeLabel(res.noticePeriodCode, d, false));
+    setText('kpiEndDateVal', endIso);
+    setText('kpiJobSearchVal', `${res.jobSearchDays} ${d.workDaysUnit}`);
+    setText('kpiEkwVal', formatPlnGrosze(res.ekwiwalentGrossPln));
+
+    setText('rowArticleVal', articleStr);
+    setText('rowNoticeDateVal', noticeInfo ? formatDateWithDow(noticeInfo.iso, noticeInfo.dow, d) : effective.noticeDate);
+    setText('rowEndDateVal', endInfo ? formatDateWithDow(endInfo.iso, endInfo.dow, d) : '—');
+    setText('rowCalDaysVal', `${res.calendarDays} ${d.daysShort}`);
+    setText('rowJobSearchVal', `${res.jobSearchDays} ${d.workDaysUnit}`);
+    setText('rowCoeffVal', `${coeffStr} (${effective.fteRatio.replace('_', '/')})`);
+    setText('rowDailyVal', `${formatPlnGrosze(res.dailyRatePln)} / ${formatPlnGrosze(res.hourlyRatePln)}`);
+    setText('rowEkwTotalVal', `${formatPlnGrosze(res.ekwiwalentGrossPln)} (${res.unusedLeaveHours} ${d.hoursUnit})`);
+
+    if (statusEl) {
+      if (res.art37Eligible) {
+        statusEl.className = 'status-banner status-ok';
+        statusEl.textContent = d.stArt37Employer;
+      } else if (effective.terminatedBy === 'employee') {
+        statusEl.className = 'status-banner status-warn';
+        statusEl.textContent = d.stArt37NoneEmployee;
+      } else {
+        statusEl.className = 'status-banner status-warn';
+        statusEl.textContent = d.stArt37NoneShort;
       }
     }
+  }
 
-    const errBox = el('dateError');
-    if (!notice.valid) {
-      errBox.hidden = false;
-      errBox.textContent = notice.error === 'hire_after_notice' ? t.errorHireAfterNotice : t.errorInvalidDate;
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
     } else {
-      errBox.hidden = true;
+      drafts = { ...drafts, [id]: raw };
     }
-
-    const periodText = notice.valid ? formatPeriod(notice, t) : '—';
-    const endDateText = notice.valid ? formatDateWithDow(notice.endDate, notice.endDayOfWeek, t, lang) : '—';
-    const noticeDt = window.PLCalc.parseIsoDateUTC(state.noticeDate);
-    const noticeDateText = notice.valid && noticeDt ? formatDateWithDow(state.noticeDate, noticeDt.getUTCDay(), t, lang) : '—';
-    const startDt = notice.valid ? window.PLCalc.parseIsoDateUTC(notice.startDate) : null;
-    const startDateText = notice.valid && startDt ? formatDateWithDow(notice.startDate, startDt.getUTCDay(), t, lang) : '—';
-
-    el('heroNoticeValue').textContent = periodText;
-    el('heroEndDate').textContent = endDateText;
-    el('heroStartDate').textContent = notice.valid ? (lang === 'pl' ? notice.startDate.split('-').reverse().join('.') : notice.startDate) : '—';
-    el('heroCalDays').textContent = notice.valid ? String(notice.calendarDays) : '—';
-
-    const totalEkwText = formatPln(ekw.totalGrosze, lang);
-    el('heroEkwiwalentValue').textContent = totalEkwText;
-    el('heroHourly').textContent = `${formatPln(ekw.hourlyGrosze, lang)} / ${t.unitHours}`;
-    el('heroCoeff').textContent = ekw.coeff.toFixed(2).replace('.', lang === 'pl' ? ',' : '.');
-    el('heroHoursMeta').textContent = `${ekw.totalHours} ${t.unitHours}`;
-
-    // Mobile sticky summary strip
-    el('stripNotice').textContent = periodText;
-    el('stripEndDate').textContent = notice.valid ? (lang === 'pl' ? notice.endDate.split('-').reverse().join('.') : notice.endDate) : '—';
-    el('stripEkwiwalent').textContent = totalEkwText;
-
-    // Tenure strip
-    const tenureRow = el('tenureRow');
-    const docTenureRow = el('docTenureRow');
-    if (notice.valid && notice.contractType === 'standard') {
-      tenureRow.hidden = false;
-      docTenureRow.hidden = false;
-      el('tenureAtNoticeVal').textContent = formatTenure(notice.tenureAtNotice, t, lang);
-      const endTenureStr = formatTenure(notice.tenureAtEnd, t, lang);
-      el('tenureAtEndVal').textContent = endTenureStr;
-      el('docTenureEnd').textContent = endTenureStr;
-    } else {
-      tenureRow.hidden = true;
-      docTenureRow.hidden = true;
-    }
-
-    el('thresholdWarn').hidden = !(notice.valid && notice.thresholdCrossedWarning);
-    el('shortenWarn').hidden = !(notice.valid && notice.shortenedCompensationMonths > 0);
-
-    // Calculation sheet (A4 printable)
-    el('docNoticeDate').textContent = noticeDateText;
-    el('docStartDate').textContent = startDateText;
-    el('docEndDate').textContent = endDateText;
-    el('docArticle').textContent = notice.valid ? notice.article : '—';
-
-    el('docBasePay').textContent = formatPln(ekw.totalBaseGrosze, lang);
-    el('docCoeffLabel').textContent = t.docRowCoeff.replace('{year}', ekw.coeffYearKey).replace('{etat}', ekw.etat);
-    el('docCoeff').textContent = ekw.coeff.toFixed(2).replace('.', lang === 'pl' ? ',' : '.');
-    el('docDailyRate').textContent = formatPln(ekw.dailyGrosze, lang);
-    el('docHourlyRate').textContent = formatPln(ekw.hourlyGrosze, lang);
-    el('docHoursLabel').textContent = t.docRowHours.replace('{hours}', String(ekw.totalHours));
-    el('docHoursCount').textContent = `${ekw.totalHours} ${t.unitHours}`;
-    el('docTotalEkw').textContent = totalEkwText;
-    el('docNetHint').textContent = `${formatPln(ekw.estNetLowGrosze, lang)} – ${formatPln(ekw.estNetHighGrosze, lang)}`;
+    render();
   }
 
-  // Event bindings
-  el('typeStandard').onclick = () => {
-    state.contractType = 'standard';
-    saveState();
-    syncFormFromState();
-    render();
-  };
-  el('typeProbation').onclick = () => {
-    state.contractType = 'probation';
-    saveState();
-    syncFormFromState();
-    render();
-  };
-  el('probationBand').onchange = e => {
-    state.probationBand = e.target.value;
-    saveState();
-    render();
-  };
-  el('hireDate').oninput = e => {
-    state.hireDate = e.target.value;
-    saveState();
-    render();
-  };
-  el('noticeDate').oninput = e => {
-    state.noticeDate = e.target.value;
-    saveState();
-    render();
-  };
-  el('salaryPln').oninput = e => {
-    state.salaryGrosze = window.PLCalc.parsePlnGrosze(e.target.value);
-    saveState();
-    render();
-  };
-  el('etatSelect').onchange = e => {
-    state.etatKey = e.target.value;
-    saveState();
-    render();
-  };
-  el('leaveAmount').oninput = e => {
-    state.leaveAmount = window.PLCalc.parsePositiveNum(e.target.value, 2000);
-    saveState();
-    render();
-  };
-  el('unitDaysBtn').onclick = () => {
-    if (state.leaveMode === 'days') return;
-    state.leaveMode = 'days';
-    state.leaveAmount = Math.round((state.leaveAmount / 8) * 100) / 100;
-    saveState();
-    syncFormFromState();
-    render();
-  };
-  el('unitHoursBtn').onclick = () => {
-    if (state.leaveMode === 'hours') return;
-    state.leaveMode = 'hours';
-    state.leaveAmount = Math.round((state.leaveAmount * 8) * 100) / 100;
-    saveState();
-    syncFormFromState();
-    render();
-  };
-  el('variablePln').oninput = e => {
-    state.variableGrosze = window.PLCalc.parsePlnGrosze(e.target.value);
-    saveState();
-    render();
-  };
-  el('customCoeff').oninput = e => {
-    const val = window.PLCalc.parsePositiveNum(e.target.value, 100);
-    state.customCoeff = val > 0 ? val : null;
-    saveState();
-    render();
-  };
-  el('shorten3m').onchange = e => {
-    state.shorten3m = e.target.checked;
-    saveState();
-    render();
-  };
-
-  el('sampleBtn').onclick = () => {
-    const keys = ['standard', 'short', 'long'];
-    sampleCycleIndex = (sampleCycleIndex + 1) % keys.length;
-    const prev = { ...state };
-    state = { schemaVersion: SCHEMA_VERSION, ...SAMPLES[keys[sampleCycleIndex]] };
-    saveState();
-    syncFormFromState();
-    render();
-    showToast(currentMessages().sampleLoaded, { undoState: prev });
-  };
-
-  function performReset() {
-    const prev = { ...state };
-    state = {
-      schemaVersion: SCHEMA_VERSION,
-      contractType: 'standard',
-      probationBand: '3m',
-      hireDate: new Date().toISOString().slice(0, 10),
-      noticeDate: new Date().toISOString().slice(0, 10),
-      shorten3m: false,
-      salaryGrosze: 0,
-      variableGrosze: 0,
-      etatKey: '1/1',
-      leaveMode: 'days',
-      leaveAmount: 0,
-      customCoeff: null
-    };
-    saveState();
-    syncFormFromState();
-    render();
-    showToast(currentMessages().resetDone, { undoState: prev });
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
+    const endInfo = addCalendarDaysUtc(runtime.noticeDate, r.calendarDays);
+    return [
+      d.title,
+      `${d.kpiNotice}: ${noticeLabel(r.noticePeriodCode, d, false)} (${r.calendarDays} ${d.daysShort})`,
+      `${d.kpiEndDate}: ${endInfo ? endInfo.iso : '—'}`,
+      `${d.kpiJobSearch}: ${r.jobSearchDays} ${d.workDaysUnit}`,
+      `${d.kpiEkw}: ${formatPlnGrosze(r.ekwiwalentGrossPln)} (${r.unusedLeaveHours} ${d.hoursUnit})`
+    ].join('\n');
   }
 
-  el('resetBtn').onclick = performReset;
-  el('resetAllBtn').onclick = () => {
-    performReset();
-    if (dialog.open) dialog.close();
-  };
-
-  el('printBtn').onclick = () => {
-    showToast(currentMessages().printToast);
-    window.print();
-  };
-
-  async function copyText(text) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {}
-    }
-    try {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.append(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-
-  el('copyBtn').onclick = async () => {
-    const lang = currentLang();
-    const t = currentMessages();
-    const { notice, ekw } = computeSnapshot();
-    const lines = [
-      t.docTitle,
-      `${t.heroNoticeLabel}: ${notice.valid ? formatPeriod(notice, t) : '—'} (${notice.valid ? notice.article : ''})`,
-      `${t.docRowNoticeDate}: ${state.noticeDate}`,
-      `${t.docRowEndDate}: ${notice.valid ? notice.endDate : '—'}`,
-      `${t.docRowBase}: ${formatPln(ekw.totalBaseGrosze, lang)}`,
-      `${t.heroCoeffLabel}: ${ekw.coeff} (${ekw.etat})`,
-      `${t.docRowHourly}: ${formatPln(ekw.hourlyGrosze, lang)}`,
-      `${t.docRowTotal}: ${formatPln(ekw.totalGrosze, lang)} (${ekw.totalHours} ${t.unitHours})`
-    ];
-    const ok = await copyText(lines.join('\n'));
-    showToast(ok ? t.copiedToast : t.copyFailed);
-  };
-
-  el('csvBtn').onclick = () => {
-    const t = currentMessages();
-    const { notice, ekw } = computeSnapshot();
-    const esc = window.PLCalc.escapeCsvCell;
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const endInfo = addCalendarDaysUtc(runtime.noticeDate, r.calendarDays);
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'pl' ? 'Pozycja' : 'Metric');
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'pl' ? 'Wartość' : 'Value');
     const rows = [
-      ['Field', 'Value'],
-      ['Region', 'PL'],
-      ['ContractType', state.contractType],
-      ['HireDate', state.hireDate],
-      ['NoticeDate', state.noticeDate],
-      ['NoticeStart', notice.valid ? notice.startDate : ''],
-      ['EmploymentEnd', notice.valid ? notice.endDate : ''],
-      ['Article', notice.valid ? notice.article : ''],
-      ['BaseSalaryPLN', (ekw.totalBaseGrosze / 100).toFixed(2)],
-      ['FTE', ekw.etat],
-      ['Coefficient', ekw.coeff.toFixed(2)],
-      ['DailyRatePLN', (ekw.dailyGrosze / 100).toFixed(2)],
-      ['HourlyRatePLN', (ekw.hourlyGrosze / 100).toFixed(2)],
-      ['UnusedHours', String(ekw.totalHours)],
-      ['EkwiwalentGrossPLN', (ekw.totalGrosze / 100).toFixed(2)]
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblContract, runtime.contractType],
+      [d.lblTermBy, runtime.terminatedBy],
+      [d.lblTenure, runtime.tenureMonths],
+      [d.lblNoticeDate, runtime.noticeDate],
+      [d.kpiNotice, noticeLabel(r.noticePeriodCode, d, false)],
+      [d.kpiEndDate, endInfo ? endInfo.iso : ''],
+      [d.rowCalDays, String(r.calendarDays)],
+      [d.kpiJobSearch, `${r.jobSearchDays} ${d.workDaysUnit}`],
+      [d.lblGross, runtime.monthlyGrossPln],
+      [d.lblLeaveDays, runtime.unusedLeaveDays],
+      [d.rowCoeff, (r.coeffHundredths / 100).toFixed(2)],
+      [d.rowEkwTotal, formatPlnGrosze(r.ekwiwalentGrossPln)]
     ];
-    const csv = '\uFEFF' + rows.map(r => r.map(esc).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.setAttribute('href', url);
-    a.setAttribute('download', `pl-wypowiedzenie-${state.noticeDate || 'calc'}.csv`);
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(t.csvToast);
-  };
+    shell.exportCsvFile('pl-wypowiedzenie-2026.csv', rows);
+    showToast(d.csvDone);
+  }
 
-  // Language & Help dialog
-  if (typeof RELEASE === 'string') el('version').textContent = RELEASE;
-  language.add(new Option('', 'auto'));
-  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
 
-  function translate() {
-    const code = currentLang();
-    const t = currentMessages();
-    document.documentElement.lang = code;
-    document.documentElement.dir = 'ltr';
-    language.options[0].textContent = t.auto;
-    language.value = choice || 'auto';
-    for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
-    for (const node of document.querySelectorAll('[data-text]')) {
-      const val = t[node.dataset.text];
-      if (val !== undefined) {
-        const span = node.querySelector(':scope > span');
-        if (span && node.tagName === 'BUTTON') span.textContent = val;
-        else node.textContent = val;
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && (savedLang.value === 'pl' || savedLang.value === 'en' || savedLang.value === 'zh-TW'))
+      ? savedLang.value
+      : 'pl';
+
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
+
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
       }
-    }
-    for (const node of document.querySelectorAll('[data-text-html]')) {
-      const val = t[node.dataset.textHtml];
-      if (val !== undefined) node.innerHTML = val;
-    }
-    const moreApps = el('moreApps');
-    if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
-    const fb = el('feedback');
-    if (fb) {
-      const ver = typeof RELEASE === 'string' ? RELEASE : 'v001';
-      const params = new URLSearchParams({ app: 'pl-wypowiedzenie', v: ver, lang: code });
-      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
-    }
-    render();
-  }
+    });
 
-  language.onchange = () => {
-    choice = matchLanguage(language.value);
-    try {
-      if (choice) localStorage.setItem(LANG_KEY, choice);
-      else localStorage.removeItem(LANG_KEY);
-    } catch {}
-    if (location.protocol !== 'file:') {
-      const url = new URL(location.href);
-      url.searchParams.delete('lang');
-      history.replaceState(null, '', url);
-    }
-    translate();
-  };
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
 
-  window.addEventListener('languagechange', () => {
-    if (!choice) translate();
-  });
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
 
-  el('help').onclick = () => dialog.showModal();
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
 
-  const shareBtn = el('shareBtn');
-  if (shareBtn) {
-    shareBtn.onclick = async () => {
-      const t = currentMessages();
-      const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
-      const title = document.title;
-      const summary = url ? `${t.shareSummary} ${url}` : t.shareSummary;
-      if (typeof navigator.share === 'function') {
-        try {
-          await navigator.share(url ? { title, text: t.shareSummary, url } : { title, text: t.shareSummary });
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
       }
-      const ok = await copyText(summary);
-      showToast(ok ? t.shareCopied : t.shareFailed);
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('pl-wypowiedzenie', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
     };
+    setLang(initialLang, false);
   }
 
-  window.addEventListener('error', () => {
-    const fb = el('fatalBanner');
-    if (fb) fb.hidden = false;
-  });
-
-  const recoverBtn = el('fatalRecoverBtn');
-  if (recoverBtn) {
-    recoverBtn.onclick = () => {
-      try { localStorage.removeItem(STORAGE_KEY); } catch {}
-      performReset();
-      const fb = el('fatalBanner');
-      if (fb) fb.hidden = true;
-    };
-  }
-
-  window.PLApp = {
-    isIdle: () => true
-  };
-
-  syncFormFromState();
-  translate();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

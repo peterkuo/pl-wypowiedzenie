@@ -1,324 +1,250 @@
 <!doctype html>
-<html lang="en" data-region="PL">
+<html lang="pl" data-region="PL">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Calculate Polish Labor Code (Kodeks pracy) employment notice periods and unused annual leave cash equivalent (Ekwiwalent pieniężny). 100% local and offline.">
+  <meta name="theme-color" content="#b91c1c">
+  <meta name="description" content="Calculate Polish Labor Code (Kodeks pracy 2026) employment notice periods (2w Saturday, 1m/3m month-end, probation 3d/1w/2w), Art. 37 paid job-search leave days (2d/3d on employer termination), and Art. 171 unused leave cash equivalent (2026 coefficient 20.92) offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="PL Notice & Ekwiwalent">
-  <meta property="og:description" content="Calculate Polish Labor Code notice periods (2w/1m/3m) and unused leave cash equivalent (Ekwiwalent). 100% local & offline.">
-  <title>PL Notice &amp; Ekwiwalent</title>
+  <meta property="og:title" content="Kalkulator Wypowiedzenia i Ekwiwalentu 2026 (PL)">
+  <meta property="og:description" content="Offline Polish Labor Code calculator: notice periods (Art. 30/34/36 KP), Art. 37 paid job-search days (2d/3d employer termination), and Art. 171 leave equivalent (20.92).">
+  <title>Kalkulator Wypowiedzenia i Ekwiwalentu 2026 (PL)</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://taione.goatcounter.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/app-192.png">
+  <link rel="icon" href="./icons/app-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-shell.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
-  <script defer src="./versions.js"></script>
   <!-- /web:head -->
 </head>
 <body>
-  <div id="fatalBanner" class="fatal-banner" role="alert" hidden>
-    <p data-text="fatalMessage">An unexpected error occurred. Your data remains local.</p>
-    <button id="fatalRecoverBtn" type="button" data-text="fatalRecover">Reset settings &amp; reload</button>
-  </div>
-
-  <main>
-    <header class="app-header">
+  <a class="skip-link" href="#main" data-text="skipToMain">Przejdź do kalkulatora</a>
+  <main id="main">
+    <header class="topbar">
       <div class="brand">
-        <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="17" rx="2"/>
-          <line x1="8" y1="2" x2="8" y2="6"/>
-          <line x1="16" y1="2" x2="16" y2="6"/>
-          <line x1="3" y1="10" x2="21" y2="10"/>
-          <path d="M8 15h4m-2-2v4"/>
-        </svg>
-        <strong class="title-full" data-text="appTitle">PL Notice &amp; Ekwiwalent</strong>
-        <strong class="title-short" data-text="appShortTitle">Notice &amp; Leave</strong>
-        <span class="region-pill" dir="ltr">PL</span>
-        <small class="meta-ver" dir="ltr"><span id="version">v001</span><span class="byline"> · Beta by TaiOne</span></small>
+        <div class="title-row">
+          <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+            <path d="M8 6v3M16 6v3M5 11h14M8 15h4" fill="none"></path>
+          </svg>
+          <strong data-text="appName">Wypowiedzenie i Ekwiwalent 2026</strong>
+        </div>
+        <span class="sub" data-text="appSub">Polska · Kodeks pracy (Art. 30, 34, 36, 37, 171) · Dni na pracę i urlop</span>
       </div>
-      <button id="help" type="button" aria-label="Help &amp; Settings" aria-haspopup="dialog">?</button>
+      <div class="top-actions">
+        <label class="sr-only" for="langSelect" data-text="langLabel">Język</label>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="pl" selected>Polski</option>
+          <option value="en">EN</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+        <a id="offline" class="btn-ghost" href="./offline.html" download="pl-wypowiedzenie-offline.html" data-text="offlineSave" data-title="offlineTitle">Wersja offline</a>
+        <button id="aboutBtn" type="button" class="btn-ghost" data-text="about">Info</button>
+      </div>
     </header>
 
-    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 3L2 20h20L12 3z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17.5" r="0.5" fill="currentColor"/>
-      </svg>
-      <span id="lawReviewText"></span>
+    <div class="law-banner" role="note">
+      <span class="law-pill" data-text="lawBadge">Kodeks pracy 2026: 2 tyg. (sobota) / 1 lub 3 mies. (koniec mies.) · Art. 37: 2 lub 3 dni (tylko pracodawca) · Współczynnik 20,92</span>
     </div>
 
-    <nav class="tabs" role="tablist" aria-label="Views">
-      <button id="tabInputs" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-text="tabInputs">Inputs &amp; Parameters</button>
-      <button id="tabResult" type="button" role="tab" aria-selected="false" aria-controls="panelResult" data-text="tabResult">Results &amp; A4 Sheet</button>
-    </nav>
+    <div id="alertHost" class="alert-host" aria-live="polite"></div>
 
-    <div id="mobileStrip" class="mobile-strip" role="region" aria-label="Quick Summary">
-      <div class="strip-metrics tabular">
-        <span id="stripNotice" class="strip-pill">—</span>
-        <strong id="stripEndDate">—</strong>
-        <span class="strip-dot" aria-hidden="true">·</span>
-        <strong id="stripEkwiwalent">—</strong>
-      </div>
-      <button id="stripOpenResult" type="button" class="strip-btn" data-text="mobileStripMore">Details ↗</button>
-    </div>
+    <section class="mobile-summary-strip" aria-label="Notice Summary">
+      <div class="ms-item"><span data-text="msNotice">Okres</span><strong id="msNoticeVal">1 mies.</strong></div>
+      <div class="ms-item"><span data-text="msJobSearch">Art. 37</span><strong id="msJobSearchVal">2 dni</strong></div>
+      <div class="ms-item"><span data-text="msEkw">Ekwiwalent</span><strong id="msEkwVal">2 437,92 zł</strong></div>
+    </section>
 
-    <div class="workspace">
-      <section id="panelInputs" class="panel left-col is-active" aria-labelledby="tabInputs">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h1 class="card-title" data-text="secContract">1. Contract &amp; Notice Period</h1>
-              <p class="region-note" data-text="regionTag">Poland only · Kodeks pracy (Art. 34, 36, 171 KP)</p>
-            </div>
-            <div class="quick-tools">
-              <button id="sampleBtn" type="button" class="btn-chip" data-text="loadSample">Samples</button>
-              <button id="resetBtn" type="button" class="btn-chip btn-chip-danger" data-text="resetBtn">Reset</button>
-            </div>
-          </div>
-
-          <div class="mode-switch" role="group" aria-labelledby="contractTypeLabel">
-            <span id="contractTypeLabel" class="sr-only" data-text="contractType">Contract type</span>
-            <button id="typeStandard" type="button" class="seg-btn is-selected" data-text="contractStandard">Indefinite / Fixed-term (Art. 36 KP)</button>
-            <button id="typeProbation" type="button" class="seg-btn" data-text="contractProbation">Probation period (Art. 34 KP)</button>
-          </div>
-
-          <div id="probationWrap" class="grid-1" hidden>
-            <label class="field">
-              <span data-text="probationLength">Probation contract length</span>
-              <select id="probationBand">
-                <option value="<=2w" data-text="probLe2w">Up to 2 weeks (3 working days)</option>
-                <option value="<3m" data-text="probLt3m">Over 2 weeks, under 3 months (1 week)</option>
-                <option value="3m" data-text="prob3m">Full 3 months (2 weeks)</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="grid-2">
-            <label id="hireDateField" class="field">
-              <span data-text="hireDate">Employment start date with employer</span>
-              <input id="hireDate" type="date" size="1" dir="ltr">
-            </label>
-            <label class="field">
-              <span data-text="noticeDate">Notice delivery date</span>
-              <input id="noticeDate" type="date" size="1" dir="ltr">
-            </label>
-          </div>
-
-          <div id="dateError" class="inline-error" role="alert" hidden></div>
+    <div class="calc-grid">
+      <section class="panel inputs-panel" aria-labelledby="inputsHeading">
+        <div class="section-head">
+          <h1 id="inputsHeading" data-text="inputsHeading">Umowa, wypowiedzenie i urlop (2026)</h1>
+          <button id="resetBtn" type="button" class="btn-sm" data-text="resetBtn">Resetuj</button>
         </div>
 
-        <div class="card">
-          <div class="card-head">
-            <h2 class="card-subtitle" data-text="secLeave">2. Unused Annual Leave (Ekwiwalent)</h2>
+        <div class="preset-row" role="group" aria-label="Quick scenarios">
+          <button type="button" class="chip" data-preset="std1m" data-text="presetStd1m">18 mies. · 1 mies. (2d)</button>
+          <button type="button" class="chip" data-preset="std2w" data-text="presetStd2w">4 mies. · 2 tyg. (2d)</button>
+          <button type="button" class="chip" data-preset="std3m" data-text="presetStd3m">36+ mies. · 3 mies. (3d)</button>
+          <button type="button" class="chip" data-preset="resign3m" data-text="presetResign">Pracownik · 0 dni Art. 37</button>
+        </div>
+
+        <div class="fields-grid">
+          <div class="field field-wide">
+            <label for="contractType" data-text="lblContract">Rodzaj umowy o pracę</label>
+            <select id="contractType" name="contractType">
+              <option value="indefinite_or_fixed" data-text="optIndefFixed" selected>Nieokreśl. / określ. (36)</option>
+              <option value="probation" data-text="optProbation">Okres próbny (Art. 34)</option>
+            </select>
+            <small class="hint" data-text="hintContract">Umowa na czas nieokreślony i określony mają identyczne progi stażowe (Art. 36 § 1 KP).</small>
           </div>
 
-          <div class="grid-2">
-            <label class="field">
-              <span data-text="salaryBrutto">Monthly gross salary (PLN)</span>
-              <input id="salaryPln" type="text" inputmode="decimal" size="1" autocomplete="off" placeholder="8000,00" dir="ltr">
-            </label>
-            <label class="field">
-              <span data-text="etatLabel">FTE (Wymiar etatu)</span>
-              <select id="etatSelect">
-                <option value="1/1">1/1 · 8h</option>
-                <option value="3/4">3/4 · 6h</option>
-                <option value="1/2">1/2 · 4h</option>
-                <option value="1/3">1/3 · 2h 40m</option>
-                <option value="1/4">1/4 · 2h</option>
-              </select>
-            </label>
+          <div class="field field-wide">
+            <label for="terminatedBy" data-text="lblTermBy">Kto składa wypowiedzenie</label>
+            <select id="terminatedBy" name="terminatedBy">
+              <option value="employer" data-text="optEmployer" selected>Pracodawca (Art. 37 tak)</option>
+              <option value="employee" data-text="optEmployee">Pracownik (Art. 37 = 0)</option>
+            </select>
+            <small class="hint" data-text="hintTermBy">Płatne dni na poszukiwanie pracy (Art. 37 KP) przysługują wyłącznie przy wypowiedzeniu przez pracodawcę.</small>
           </div>
 
-          <div class="leave-row">
-            <label class="field leave-amount-field">
-              <span data-text="leaveInputLabel">Unused annual leave</span>
-              <input id="leaveAmount" type="text" inputmode="decimal" size="1" autocomplete="off" placeholder="5" dir="ltr">
-            </label>
-            <div class="unit-switch" role="group" aria-labelledby="leaveUnitGroupLabel">
-              <span id="leaveUnitGroupLabel" class="sr-only" data-text="leaveInputLabel">Leave unit</span>
-              <button id="unitDaysBtn" type="button" class="seg-btn is-selected" data-text="leaveUnitDays">Days (1 day = 8h)</button>
-              <button id="unitHoursBtn" type="button" class="seg-btn" data-text="leaveUnitHours">Hours</button>
-            </div>
+          <div class="field">
+            <label for="tenureMonths" data-text="lblTenure">Staż u pracodawcy (mies.)</label>
+            <input id="tenureMonths" name="tenureMonths" type="text" inputmode="numeric" autocomplete="off" value="18">
+            <small class="hint" data-text="hintTenure">Progi Art. 36: &lt;6 mies. (2 tyg.), 6–35 mies. (1 mies.), ≥36 mies. (3 mies.).</small>
           </div>
 
-          <details class="advanced-sec">
-            <summary data-text="secAdvanced">Exceptions &amp; Variable Pay (Art. 36¹ / Bonus)</summary>
-            <div class="advanced-body">
-              <div class="grid-2">
-                <label class="field">
-                  <span data-text="variableBrutto">Avg. 3-month variable pay (gross PLN)</span>
-                  <input id="variablePln" type="text" inputmode="decimal" size="1" autocomplete="off" placeholder="0,00" dir="ltr">
-                </label>
-                <label class="field">
-                  <span data-text="customCoeffLabel">Custom coefficient override (blank = auto)</span>
-                  <input id="customCoeff" type="text" inputmode="decimal" size="1" autocomplete="off" placeholder="20.92" dir="ltr">
-                </label>
-              </div>
-              <label class="check-row">
-                <input id="shorten3m" type="checkbox">
-                <span data-text="shorten3mLabel">Employer shortens 3-month notice to 1 month (Art. 36¹ KP)</span>
-              </label>
-            </div>
-          </details>
+          <div class="field">
+            <label for="noticeDate" data-text="lblNoticeDate">Data wręczenia wypowiedzenia</label>
+            <input id="noticeDate" name="noticeDate" type="date" value="2026-03-10">
+            <small class="hint" data-text="hintNoticeDate">Zakres 2025-01-01 do 2027-12-31 (format RRRR-MM-DD).</small>
+          </div>
+
+          <div class="field field-wide">
+            <label for="probationDuration" data-text="lblProbDur">Czas trwania okresu próbnego (Art. 34)</label>
+            <select id="probationDuration" name="probationDuration">
+              <option value="le_2w" data-text="optProbLe2w">Do 2 tygodni (3 dni rob.)</option>
+              <option value="gt_2w_lt_3m" data-text="optProbLt3m">Powyżej 2 tyg., &lt;3 mies.</option>
+              <option value="eq_3m" data-text="optProb3m" selected>Pełne 3 miesiące (2 tyg.)</option>
+            </select>
+            <small class="hint" data-text="hintProbDur">Używane wyłącznie dla umowy na okres próbny (3 dni rob. / 1 tydz. / 2 tyg.).</small>
+          </div>
+
+          <div class="field">
+            <label for="monthlyGrossPln" data-text="lblGross">Wynagrodzenie brutto (PLN)</label>
+            <input id="monthlyGrossPln" name="monthlyGrossPln" type="text" inputmode="decimal" autocomplete="off" value="8500.00">
+            <small class="hint" data-text="hintGross">Podstawa ekwiwalentu za urlop (np. 8500.00; 0.00 aby pominąć).</small>
+          </div>
+
+          <div class="field">
+            <label for="unusedLeaveDays" data-text="lblLeaveDays">Niewykorzystany urlop (dni)</label>
+            <input id="unusedLeaveDays" name="unusedLeaveDays" type="text" inputmode="numeric" autocomplete="off" value="6">
+            <small class="hint" data-text="hintLeaveDays">Liczba pełnych dni (1 dzień = 8 godz., Art. 154² § 2 KP).</small>
+          </div>
+
+          <div class="field field-wide">
+            <label for="fteRatio" data-text="lblFte">Wymiar etatu (współczynnik 2026)</label>
+            <select id="fteRatio" name="fteRatio">
+              <option value="1_1" data-text="optFte11" selected>1/1 etatu (20,92)</option>
+              <option value="3_4" data-text="optFte34">3/4 etatu (15,69)</option>
+              <option value="1_2" data-text="optFte12">1/2 etatu (10,46)</option>
+              <option value="1_3" data-text="optFte13">1/3 etatu (6,97)</option>
+              <option value="1_4" data-text="optFte14">1/4 etatu (5,23)</option>
+            </select>
+            <small class="hint" data-text="hintFte">Współczynnik ekwiwalentowy 2026: 20,92 dla pełnego etatu (proporcjonalnie dla części etatu).</small>
+          </div>
+        </div>
+
+        <div class="storage-bar">
+          <label class="toggle-label">
+            <input id="saveToggle" type="checkbox">
+            <span data-text="saveToggle">Zapisz w tej przeglądarce</span>
+          </label>
+          <div class="clear-controls">
+            <button id="clearSavedBtn" type="button" class="btn-sm" hidden data-text="clearSaved">Usuń zapisane dane</button>
+            <button id="confirmClearBtn" type="button" class="btn-sm btn-danger" hidden data-text="confirmClear">Potwierdzić usunięcie?</button>
+            <button id="cancelClearBtn" type="button" class="btn-sm" hidden data-text="cancelBtn">Anuluj</button>
+          </div>
         </div>
       </section>
 
-      <section id="panelResult" class="panel right-col" aria-labelledby="tabResult">
-        <div class="card hero-card">
-          <div class="hero-grid">
-            <div class="hero-block">
-              <span class="hero-kicker" data-text="heroNoticeLabel">Notice period</span>
-              <div id="heroNoticeValue" class="hero-main tabular">—</div>
-              <div class="hero-sub">
-                <span data-text="heroEndDateLabel">Contract end date</span>:
-                <strong id="heroEndDate" class="tabular" dir="ltr">—</strong>
-              </div>
-              <div class="hero-meta tabular">
-                <span><span data-text="heroStartsLabel">Starts</span>: <strong id="heroStartDate" dir="ltr">—</strong></span>
-                <span><span data-text="heroCalendarLabel">Calendar days</span>: <strong id="heroCalDays">—</strong></span>
-              </div>
-            </div>
-
-            <div class="hero-block hero-block-accent">
-              <span class="hero-kicker" data-text="heroEkwiwalentLabel">Leave equivalent (gross)</span>
-              <div id="heroEkwiwalentValue" class="hero-main tabular" dir="ltr">—</div>
-              <div class="hero-sub tabular">
-                <span><span data-text="heroHourlyLabel">Hourly rate</span>: <strong id="heroHourly" dir="ltr">—</strong></span>
-              </div>
-              <div class="hero-meta tabular">
-                <span><span data-text="heroCoeffLabel">Coefficient</span>: <strong id="heroCoeff" dir="ltr">—</strong></span>
-                <span id="heroHoursMeta" dir="ltr">—</span>
-              </div>
-            </div>
-          </div>
-
-          <div id="tenureRow" class="tenure-strip tabular">
-            <span><span data-text="tenureNoticeLabel">Tenure on notice date</span>: <strong id="tenureAtNoticeVal">—</strong></span>
-            <span><span data-text="tenureEndLabel">Tenure at end date</span>: <strong id="tenureAtEndVal">—</strong></span>
-          </div>
-
-          <p id="thresholdWarn" class="notice-warn" role="status" hidden data-text="thresholdWarn"></p>
-          <p id="shortenWarn" class="notice-info" role="status" hidden data-text="shortenCompNote"></p>
-
-          <div class="result-actions">
-            <button id="printBtn" type="button" class="btn-primary" data-text="printBtn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>
-              </svg>
-              <span>Print / PDF</span>
-            </button>
-            <button id="copyBtn" type="button" class="btn-secondary" data-text="copyBtn">Copy summary</button>
-            <button id="csvBtn" type="button" class="btn-secondary" data-text="csvBtn">Export CSV</button>
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="section-head">
+          <h2 id="resultsHeading" data-text="resultsHeading">Wynik wypowiedzenia i ekwiwalentu</h2>
+          <div class="action-row">
+            <button id="copyBtn" type="button" class="btn-sm" data-text="copyBtn">Kopiuj</button>
+            <button id="csvBtn" type="button" class="btn-sm" data-text="csvBtn">Eksport CSV</button>
+            <button id="shareBtn" type="button" class="btn-sm" data-text="shareBtn">Udostępnij</button>
+            <button id="printBtn" type="button" class="btn-sm" data-text="printBtn">Drukuj A4</button>
           </div>
         </div>
 
-        <article id="calcSheet" class="calc-sheet" aria-label="Calculation Sheet">
-          <div class="sheet-header">
-            <div>
-              <div class="sheet-title" data-text="docTitle">CALCULATION SHEET · POLISH LABOR CODE</div>
-              <div class="sheet-sub" data-text="docSubtitle">Notice Period &amp; Unused Leave Equivalent</div>
-            </div>
-            <span class="sheet-region-badge" dir="ltr">PL · KP 2025–2026</span>
-          </div>
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
 
-          <div class="sheet-section">
-            <h3 class="sheet-sec-title" data-text="docSecTimeline">Termination Timeline</h3>
-            <dl class="sheet-dl tabular">
-              <div><dt data-text="docRowNoticeDate">Notice delivery date</dt><dd id="docNoticeDate" dir="ltr">—</dd></div>
-              <div><dt data-text="docRowStartDate">Notice period starts</dt><dd id="docStartDate" dir="ltr">—</dd></div>
-              <div class="is-highlight"><dt data-text="docRowEndDate">Last day of employment</dt><dd id="docEndDate" dir="ltr">—</dd></div>
-              <div><dt data-text="docRowArticle">Statutory basis</dt><dd id="docArticle" dir="ltr">—</dd></div>
-              <div id="docTenureRow"><dt data-text="docRowTenureEnd">Total tenure at end date</dt><dd id="docTenureEnd">—</dd></div>
-            </dl>
+        <div class="kpi-grid">
+          <div class="kpi kpi-primary">
+            <span class="kpi-label" data-text="kpiNotice">Okres wypowiedzenia</span>
+            <strong id="kpiNoticeVal" class="kpi-value">1 miesiąc</strong>
           </div>
-
-          <div class="sheet-section">
-            <h3 class="sheet-sec-title" data-text="docSecEkw">Leave Cash Equivalent (Ekwiwalent, MPiPS)</h3>
-            <dl class="sheet-dl tabular">
-              <div><dt data-text="docRowBase">Gross calculation base</dt><dd id="docBasePay" dir="ltr">—</dd></div>
-              <div><dt id="docCoeffLabel">Annual coefficient</dt><dd id="docCoeff" dir="ltr">—</dd></div>
-              <div><dt data-text="docRowDaily">Daily rate (base ÷ coefficient)</dt><dd id="docDailyRate" dir="ltr">—</dd></div>
-              <div><dt data-text="docRowHourly">Hourly rate (daily ÷ 8 hrs)</dt><dd id="docHourlyRate" dir="ltr">—</dd></div>
-              <div><dt id="docHoursLabel">Unused leave</dt><dd id="docHoursCount" dir="ltr">—</dd></div>
-              <div class="is-highlight"><dt data-text="docRowTotal">Total gross ekwiwalent</dt><dd id="docTotalEkw" dir="ltr">—</dd></div>
-              <div class="is-muted"><dt data-text="docRowNetHint">Estimated net (~72–80%, before ZUS &amp; PIT)</dt><dd id="docNetHint" dir="ltr">—</dd></div>
-            </dl>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiEndDate">Ostatni dzień umowy</span>
+            <strong id="kpiEndDateVal" class="kpi-value">2026-04-30</strong>
           </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiJobSearch">Dni na pracę (Art. 37)</span>
+            <strong id="kpiJobSearchVal" class="kpi-value">2 dni rob.</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiEkw">Ekwiwalent brutto (Art. 171)</span>
+            <strong id="kpiEkwVal" class="kpi-value">2 437,92 zł</strong>
+          </div>
+        </div>
 
-          <p class="sheet-disclaimer" data-text="disclaimer"></p>
-        </article>
+        <div class="breakdown-block">
+          <h3 data-text="breakdownHeading">Szczegóły ustawowe (Kodeks pracy 2026)</h3>
+          <dl class="kv-list">
+            <div><dt data-text="rowArticle">Podstawa prawna</dt><dd id="rowArticleVal">—</dd></div>
+            <div><dt data-text="rowNoticeDate">Data wręczenia</dt><dd id="rowNoticeDateVal">—</dd></div>
+            <div><dt data-text="rowEndDate">Rozwiązanie umowy</dt><dd id="rowEndDateVal">—</dd></div>
+            <div><dt data-text="rowCalDays">Liczba dni kalendarzowych</dt><dd id="rowCalDaysVal">—</dd></div>
+            <div><dt data-text="rowJobSearch">Zwolnienie na szukanie pracy (Art. 37)</dt><dd id="rowJobSearchVal">—</dd></div>
+            <div><dt data-text="rowCoeff">Współczynnik urlopowy 2026</dt><dd id="rowCoeffVal">—</dd></div>
+            <div><dt data-text="rowDaily">Stawka dzienna / godzinowa</dt><dd id="rowDailyVal">—</dd></div>
+            <div><dt data-text="rowEkwTotal">Ekwiwalent brutto za urlop</dt><dd id="rowEkwTotalVal">—</dd></div>
+          </dl>
+        </div>
+
+        <p id="toastStatus" class="toast-status" role="status" aria-live="polite"></p>
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <div class="section-head">
+            <label for="manualCopyArea" data-text="manualCopyLabel">Schowek zablokowany — zaznacz i skopiuj tekst poniżej:</label>
+            <button id="closeManualCopyBtn" type="button" class="btn-sm" data-text="close">Zamknij</button>
+          </div>
+          <textarea id="manualCopyArea" readonly rows="4"></textarea>
+        </div>
       </section>
     </div>
+
+    <section class="panel sources-panel" aria-labelledby="sourcesHeading">
+      <h2 id="sourcesHeading" data-text="sourcesHeading">Podstawa prawna (2026) i zastrzeżenia</h2>
+      <p class="caveat" data-text="caveatText"></p>
+      <ul class="source-list">
+        <li><a href="https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19740240141" target="_blank" rel="noopener noreferrer">ISAP / Sejm RP — Kodeks pracy (Art. 30 § 2¹, Art. 34, Art. 36 § 1, Art. 37, Art. 171)</a></li>
+        <li><a href="https://www.biznes.gov.pl/pl/portal/00127" target="_blank" rel="noopener noreferrer">Biznes.gov.pl / PIP — Wypowiedzenie umowy o pracę i dni na poszukiwanie pracy (2026)</a></li>
+        <li><a href="https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19970020014" target="_blank" rel="noopener noreferrer">ISAP / MPiPS — Rozporządzenie ws. ekwiwalentu pieniężnego za urlop (§ 18–19, 2026: 20,92)</a></li>
+      </ul>
+    </section>
   </main>
 
-  <dialog aria-labelledby="guide">
-    <form method="dialog" class="dialog-head">
-      <h2 id="guide" data-text="help">Help &amp; Settings</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-
-    <div class="dialog-controls">
-      <label class="lang-wrap">
-        <span class="sr-only" data-text="language">Language</span>
-        <select id="language" aria-label="Language"></select>
-      </label>
-      <button id="shareBtn" type="button" class="btn-secondary" data-text="shareTool">Share tool</button>
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+    <div class="dialog-head">
+      <h2 id="aboutTitle" data-text="about">Info</h2>
+      <button id="closeAboutBtn" type="button" class="btn-sm" data-text="close">Zamknij</button>
     </div>
-
-    <div class="guide-body">
-      <h3 data-text="guideTitle">Polish Labor Code Guide</h3>
-      <p data-text-html="guideSection1"></p>
-      <p data-text-html="guideSection2"></p>
-      <p data-text-html="guideSection3"></p>
-      <p class="disclaimer" data-text="disclaimer"></p>
-      <div class="danger-zone">
-        <button id="resetAllBtn" type="button" class="btn-ghost-danger" data-text="resetAll">Reset all local data</button>
-      </div>
-    </div>
-
+    <p data-text="aboutBody"></p>
+    <p class="meta-line">Rule Set: <code>pl-wypowiedzenie-2026</code> · <span id="activeVersion">v002</span> · <a href="./LICENSE" dir="ltr">MIT License</a> · <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">webApps</a></p>
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="pl-wypowiedzenie.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <div class="update-row">
+      <span data-text="browserUpdates">Automatyczne aktualizacje online</span>
+      <button id="update" type="button" class="btn-sm" hidden data-text="checkUpdate">Sprawdź aktualizacje</button>
+      <span id="updateStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div id="versions" hidden>
+      <p id="versionNotice"></p>
+      <div id="pastVersions"></div>
+      <button id="allVersions" type="button" class="btn-sm" hidden></button>
+    </div>
     <!-- /web:install -->
-
-    <footer>
-      <p data-text="author"></p>
-      <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=pl-wypowiedzenie&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
-        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
-      </div>
-    </footer>
   </dialog>
-
-  <div id="toast" popover="manual" role="status" aria-live="polite">
-    <span id="toastText"></span>
-    <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
-  </div>
 </body>
 </html>
